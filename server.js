@@ -42,6 +42,51 @@ function priceFor(basePrice, plan, type) {
   return Math.round(Number(basePrice) * planMult * typeMult);
 }
 
+// ===== Meta Conversions API (Server-Side Tracking) =====
+const META_PIXEL_ID = '2169090577007704';
+const META_ACCESS_TOKEN = process.env.FACEBOOK_ACCESS_TOKEN || '';
+
+async function sendMetaPurchaseEvent({ orderId, total, email, phone, name, userAgent, ip }) {
+  if (!META_ACCESS_TOKEN) return;
+  try {
+    const crypto = require('crypto');
+    const hashSHA256 = (val) => val ? crypto.createHash('sha256').update(val.trim().toLowerCase()).digest('hex') : undefined;
+
+    const eventData = {
+      data: [{
+        event_name: 'Purchase',
+        event_time: Math.floor(Date.now() / 1000),
+        event_id: `order_${orderId}`,
+        action_source: 'website',
+        user_data: {
+          em: hashSHA256(email),
+          ph: phone ? hashSHA256(phone.replace(/[^0-9]/g, '')) : undefined,
+          fn: name ? hashSHA256(name.split(' ')[0]) : undefined,
+          client_ip_address: ip,
+          client_user_agent: userAgent,
+        },
+        custom_data: {
+          currency: 'BDT',
+          value: parseFloat(total),
+          order_id: String(orderId),
+        }
+      }],
+      test_event_code: process.env.META_TEST_CODE || undefined
+    };
+
+    const url = `https://graph.facebook.com/v19.0/${META_PIXEL_ID}/events?access_token=${META_ACCESS_TOKEN}`;
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(eventData)
+    });
+    const result = await response.json();
+    console.log('✅ Meta CAPI Purchase sent:', result);
+  } catch (err) {
+    console.error('❌ Meta CAPI error:', err.message);
+  }
+}
+
 // ===== Database Setup =====
 const HAS_DB = !!process.env.DATABASE_URL;
 const pool = HAS_DB
@@ -829,6 +874,18 @@ app.post('/api/orders', orderLimiter, async (req, res) => {
         sender.slice(0, 50), JSON.stringify(pricedItems), total
       ]
     );
+
+    // Fire server-side Purchase event to Meta Conversions API
+    sendMetaPurchaseEvent({
+      orderId: result.rows[0].id,
+      total,
+      email,
+      phone,
+      name,
+      userAgent: req.headers['user-agent'] || '',
+      ip: req.ip || req.headers['x-forwarded-for'] || ''
+    });
+
     res.json(result.rows[0]);
   } catch (e) {
     console.error('Order creation failed:', e.message);
