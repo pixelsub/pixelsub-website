@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Refund Policy — PixelSub</title>
+  <meta name="description" content="কোনো সমস্যা হলে আমরা সমাধান বা টাকা ফেরত দেওয়ার চেষ্টা করি।">
+  <link rel="icon" type="image/png" href="favicon.png?v=3">
+  <link rel="apple-touch-icon" href="favicon.png?v=3">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="theme.css">
+</head>
+<body>
+  <header class="header" id="header">
+    <div class="container header-inner">
+      <div class="header-left">
+        <a href="index.html" class="logo">
+          <div class="logo-icon logo-icon-image"><img src="logo.png" alt="PixelSub"></div>
+          <span>PixelSub</span>
+        </a>
+      </div>
+      <div class="header-actions">
+        <a href="index.html" class="login-btn"><i class="fas fa-arrow-left"></i> Back to Shop</a>
+      </div>
+    </div>
+  </header>
+
+  <section class="checkout-page">
+    <div class="container info-wrap">
+      <nav class="info-nav" aria-label="Information pages">
+          <a href="refund.html" class="active">Refund Policy</a>
+          <a href="privacy.html">Privacy Policy</a>
+          <a href="warranty.html">Warranty</a>
+          <a href="terms.html">Terms &amp; Conditions</a>
+          <a href="about.html">About Us</a>
+      </nav>
+      <article class="info-card">
+        <h1>Refund Policy</h1>
+        <p class="info-lead">কোনো সমস্যা হলে আমরা সমাধান বা টাকা ফেরত দেওয়ার চেষ্টা করি।</p>
+        <h2>When You Get a Refund</h2>
+<ul>
+  <li>পেমেন্টের পরে প্রোডাক্ট ডেলিভারি না পেলে।</li>
+  <li>ডেলিভারি পাওয়া প্রোডাক্ট কাজ না করলে এবং আমরা সমাধান দিতে না পারলে।</li>
+  <li>কেনার ২৪ ঘণ্টার মধ্যে অভিযোগ জানালে, প্রোডাক্ট ব্যবহারে অসুবিধা হলে।</li>
+</ul>
+<h2>When Refunds Do Not Apply</h2>
+<ul>
+  <li>শর্ত ভেঙে অ্যাকাউন্টের তথ্য পরিবর্তন করা হলে।</li>
+  <li>ডেলিভারির পরে মত বদলানোর কারণে।</li>
+  <li>ওয়ারেন্টি মেয়াদ শেষ হয়ে গেলে।</li>
+</ul>
+<h2>How to Apply</h2>
+<p>অর্ডার নম্বরসহ হোয়াটসঅ্যাপে আমাদের জানান। যাচাই শেষে রিফান্ড মঞ্জুর হলে যে মাধ্যমে পেমেন্ট করেছিলেন সেই মাধ্যমে টাকা ফেরত দেওয়া হবে।</p>
+      </article>
+    </div>
+  </section>
+
+  <script>
+    // Same logo/name as the shop, taken from admin settings.
+    fetch('/api/settings').then(r => r.ok ? r.json() : null).then(s => {
+      if (!s) return;
+      document.querySelectorAll('.logo').forEach(logo => {
+        const icon = logo.querySelector('.logo-icon'), text = logo.querySelector('span');
+        if (s.logoUrl && icon) {
+          const img = document.createElement('img'); img.src = s.logoUrl; img.alt = s.siteName || 'PixelSub';
+          icon.replaceChildren(img); icon.classList.add('logo-icon-image');
+        }
+        if (text && s.siteName) text.textContent = s.siteName;
+      });
+    }).catch(() => {});
+  </script>
+</body>
+</html>

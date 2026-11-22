@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Terms &amp; Conditions — PixelSub</title>
+  <meta name="description" content="PixelSub থেকে কেনাকাটা করার আগে অনুগ্রহ করে নিচের শর্তগুলো পড়ে নিন।">
+  <link rel="icon" type="image/png" href="favicon.png?v=3">
+  <link rel="apple-touch-icon" href="favicon.png?v=3">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="theme.css">
+</head>
+<body>
+  <header class="header" id="header">
+    <div class="container header-inner">
+      <div class="header-left">
+        <a href="index.html" class="logo">
+          <div class="logo-icon logo-icon-image"><img src="logo.png" alt="PixelSub"></div>
+          <span>PixelSub</span>
+        </a>
+      </div>
+      <div class="header-actions">
+        <a href="index.html" class="login-btn"><i class="fas fa-arrow-left"></i> Back to Shop</a>
+      </div>
+    </div>
+  </header>
+
+  <section class="checkout-page">
+    <div class="container info-wrap">
+      <nav class="info-nav" aria-label="Information pages">
+          <a href="refund.html">Refund Policy</a>
+          <a href="privacy.html">Privacy Policy</a>
+          <a href="warranty.html">Warranty</a>
+          <a href="terms.html" class="active">Terms &amp; Conditions</a>
+          <a href="about.html">About Us</a>
+      </nav>
+      <article class="info-card">
+        <h1>Terms &amp; Conditions</h1>
+        <p class="info-lead">PixelSub থেকে কেনাকাটা করার আগে অনুগ্রহ করে নিচের শর্তগুলো পড়ে নিন।</p>
+        <h2>1. General</h2>
+<p>আমাদের ওয়েবসাইট ব্যবহার করে বা অর্ডার করে আপনি এই শর্তাবলিতে সম্মত হচ্ছেন। শর্ত পরিবর্তন হলে এই পেজে হালনাগাদ করা হবে।</p>
+<h2>2. Orders &amp; Payment</h2>
+<ul>
+  <li>সব পেমেন্ট EPS পেমেন্ট গেটওয়ের মাধ্যমে অনলাইনে নেওয়া হয়।</li>
+  <li>পেমেন্ট সফলভাবে যাচাই হওয়ার পরেই অর্ডার নিশ্চিত হয়।</li>
+  <li>দাম বাংলাদেশি টাকায় (৳) দেখানো হয় এবং পূর্ব ঘোষণা ছাড়া পরিবর্তন হতে পারে। অর্ডারের সময় যে দাম দেখানো হয়েছে সেটিই প্রযোজ্য।</li>
+</ul>
+<h2>3. Delivery</h2>
+<ul>
+  <li><strong>পার্সোনাল প্রোডাক্ট:</strong> পেমেন্ট নিশ্চিত হলে স্বয়ংক্রিয়ভাবে ডেলিভারি হয়। সাধারণত কয়েক মিনিটের মধ্যে।</li>
+  <li><strong>শেয়ার্ড প্রোডাক্ট:</strong> আমাদের টিম ম্যানুয়ালি ডেলিভারি দেয়, তাই কিছুটা সময় লাগতে পারে।</li>
+  <li>ডেলিভারির তথ্য আপনার অর্ডার পেজে দেখানো হয়। সঠিক ইমেইল ও ফোন নম্বর দেওয়া আপনার দায়িত্ব।</li>
+</ul>
+<h2>4. Usage Rules</h2>
+<ul>
+  <li>শেয়ার্ড অ্যাকাউন্টের পাসওয়ার্ড, ইমেইল বা প্রোফাইল সেটিংস পরিবর্তন করা যাবে না।</li>
+  <li>প্রোডাক্ট কেবল নিজের ব্যবহারের জন্য; অনুমতি ছাড়া অন্যের কাছে বিক্রি বা শেয়ার করা যাবে না।</li>
+  <li>নিয়ম ভাঙলে ওয়ারেন্টি বাতিল হতে পারে।</li>
+</ul>
+<h2>5. Warranty &amp; Refund</h2>
+<p>ওয়ারেন্টির বিস্তারিত <a href="warranty.html">Warranty page</a> এবং রিফান্ডের নিয়ম <a href="refund.html">Refund Policy</a> দেওয়া আছে।</p>
+<h2>6. Limitation of Liability</h2>
+<p>প্রোডাক্টের মূল সেবা (যেমন ChatGPT, Netflix) তৃতীয় পক্ষের। তাদের নীতি বা সার্ভিস পরিবর্তনের কারণে সৃষ্ট সমস্যায় আমরা যথাসাধ্য সহায়তা করব, তবে মূল সার্ভিসের উপর আমাদের নিয়ন্ত্রণ নেই।</p>
+      </article>
+    </div>
+  </section>
+
+  <script>
+    // Same logo/name as the shop, taken from admin settings.
+    fetch('/api/settings').then(r => r.ok ? r.json() : null).then(s => {
+      if (!s) return;
+      document.querySelectorAll('.logo').forEach(logo => {
+        const icon = logo.querySelector('.logo-icon'), text = logo.querySelector('span');
+        if (s.logoUrl && icon) {
+          const img = document.createElement('img'); img.src = s.logoUrl; img.alt = s.siteName || 'PixelSub';
+          icon.replaceChildren(img); icon.classList.add('logo-icon-image');
+        }
+        if (text && s.siteName) text.textContent = s.siteName;
+      });
+    }).catch(() => {});
+  </script>
+</body>
+</html>

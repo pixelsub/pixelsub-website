@@ -3,9 +3,10 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>চেকআউট — PixelSub</title>
+  <title>Checkout — PixelSub</title>
   <meta name="description" content="PixelSub এ আপনার অর্ডার সম্পন্ন করুন। EPS দিয়ে নিরাপদে অনলাইনে পেমেন্ট করুন।">
-  <link rel="icon" type="image/png" href="favicon.png">
+  <link rel="icon" type="image/png" href="favicon.png?v=3">
+  <link rel="apple-touch-icon" href="favicon.png?v=3">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="theme.css">
@@ -36,12 +37,12 @@
     <div class="container header-inner">
       <div class="header-left">
         <a href="index.html" class="logo">
-          <div class="logo-icon"><i class="fas fa-bolt"></i></div>
+          <div class="logo-icon logo-icon-image"><img src="logo.png" alt="PixelSub"></div>
           <span>PixelSub</span>
         </a>
       </div>
       <div class="header-actions">
-        <a href="index.html" class="login-btn"><i class="fas fa-arrow-left"></i> শপে ফিরে যান</a>
+        <a href="index.html" class="login-btn"><i class="fas fa-arrow-left"></i> Back to Shop</a>
       </div>
     </div>
   </header>
@@ -51,17 +52,17 @@
     <div class="container">
 
       <div class="co-heading">
-        <span class="eyebrow">নিরাপদ চেকআউট</span>
-        <h1>আপনার অর্ডার সম্পন্ন করুন</h1>
+        <span class="eyebrow">Secure Checkout</span>
+        <h1>Complete Your Order</h1>
       </div>
 
       <!-- Empty Cart Message -->
       <div class="empty-cart-msg" id="emptyCart" style="display:none;">
         <i class="fas fa-shopping-cart"></i>
-        <h2>আপনার কার্ট খালি</h2>
+        <h2>Your Cart Is Empty</h2>
         <p>চেকআউটের আগে কিছু প্রোডাক্ট কার্টে যোগ করুন।</p>
         <a href="index.html" class="btn-place-order" style="max-width:300px;margin:0 auto;text-decoration:none;">
-          <i class="fas fa-arrow-left"></i> কেনাকাটা চালিয়ে যান
+          <i class="fas fa-arrow-left"></i> Continue Shopping
         </a>
       </div>
 
@@ -71,7 +72,7 @@
         <div>
           <div class="checkout-card" style="margin-bottom: 20px;">
             <div class="checkout-card-header">
-              <h2><i class="fas fa-user"></i> আপনার তথ্য</h2>
+              <h2><i class="fas fa-user"></i> Your Details</h2>
             </div>
             <div class="checkout-card-body">
               <form class="co-form" id="checkoutForm" onsubmit="placeOrder(); return false;">
@@ -97,13 +98,13 @@
 
           <div class="checkout-card">
             <div class="checkout-card-header">
-              <h2><i class="fas fa-credit-card"></i> পেমেন্ট</h2>
+              <h2><i class="fas fa-credit-card"></i> Payment</h2>
             </div>
             <div class="checkout-card-body">
               <div class="eps-box">
                 <div class="eps-logo">EPS</div>
                 <div>
-                  <h4>EPS দিয়ে অনলাইনে পেমেন্ট করুন</h4>
+                  <h4>Pay Online with EPS</h4>
                   <p>কার্ড, মোবাইল ব্যাংকিং ও ইন্টারনেট ব্যাংকিং — EPS এর নিরাপদ পেমেন্ট পেজে।</p>
                 </div>
               </div>
@@ -119,7 +120,7 @@
         <div>
           <div class="checkout-card co-sticky">
             <div class="checkout-card-header">
-              <h2><i class="fas fa-shopping-bag"></i> অর্ডার সারাংশ</h2>
+              <h2><i class="fas fa-shopping-bag"></i> Order Summary</h2>
             </div>
             <div class="checkout-card-body">
               <ul class="order-items" id="orderItems"></ul>
@@ -135,7 +136,7 @@
               </div>
 
               <button class="btn-place-order" id="placeOrderBtn" onclick="placeOrder()">
-                <i class="fas fa-lock"></i> এখন পেমেন্ট করুন
+                <i class="fas fa-lock"></i> Pay Now
               </button>
 
               <p class="co-secure">
@@ -243,7 +244,7 @@
 
     function resetPayButton(btn) {
       btn.disabled = false;
-      btn.innerHTML = '<i class="fas fa-lock"></i> এখন পেমেন্ট করুন';
+      btn.innerHTML = '<i class="fas fa-lock"></i> Pay Now';
     }
 
     async function placeOrder() {
@@ -259,7 +260,7 @@
 
       const btn = document.getElementById('placeOrderBtn');
       btn.disabled = true;
-      btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> EPS এ যাচ্ছে...';
+      btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Redirecting to EPS...';
 
       // Send the selection only — the server prices the order and returns the total.
       const items = cart.map(item => {

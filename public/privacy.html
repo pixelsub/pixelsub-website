@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Privacy Policy — PixelSub</title>
+  <meta name="description" content="আপনার তথ্যের নিরাপত্তা আমাদের কাছে গুরুত্বপূর্ণ।">
+  <link rel="icon" type="image/png" href="favicon.png?v=3">
+  <link rel="apple-touch-icon" href="favicon.png?v=3">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="theme.css">
+</head>
+<body>
+  <header class="header" id="header">
+    <div class="container header-inner">
+      <div class="header-left">
+        <a href="index.html" class="logo">
+          <div class="logo-icon logo-icon-image"><img src="logo.png" alt="PixelSub"></div>
+          <span>PixelSub</span>
+        </a>
+      </div>
+      <div class="header-actions">
+        <a href="index.html" class="login-btn"><i class="fas fa-arrow-left"></i> Back to Shop</a>
+      </div>
+    </div>
+  </header>
+
+  <section class="checkout-page">
+    <div class="container info-wrap">
+      <nav class="info-nav" aria-label="Information pages">
+          <a href="refund.html">Refund Policy</a>
+          <a href="privacy.html" class="active">Privacy Policy</a>
+          <a href="warranty.html">Warranty</a>
+          <a href="terms.html">Terms &amp; Conditions</a>
+          <a href="about.html">About Us</a>
+      </nav>
+      <article class="info-card">
+        <h1>Privacy Policy</h1>
+        <p class="info-lead">আপনার তথ্যের নিরাপত্তা আমাদের কাছে গুরুত্বপূর্ণ।</p>
+        <h2>Information We Collect</h2>
+<p>অর্ডারের সময় আপনার নাম, ইমেইল ও ফোন নম্বর সংগ্রহ করা হয়। অর্ডার প্রক্রিয়া, ডেলিভারি ও সাপোর্টের জন্য এই তথ্য প্রয়োজন।</p>
+<h2>Payment Information</h2>
+<p>আপনার কার্ড, মোবাইল ব্যাংকিং বা ব্যাংকের তথ্য আমরা দেখি বা সংরক্ষণ করি না। পেমেন্ট সম্পূর্ণভাবে EPS পেমেন্ট গেটওয়ের নিরাপদ পেজে সম্পন্ন হয়।</p>
+<h2>How We Use Your Information</h2>
+<ul>
+  <li>অর্ডার নিশ্চিত করা ও প্রোডাক্ট ডেলিভারি দেওয়া</li>
+  <li>অর্ডার সংক্রান্ত যোগাযোগ ও সাপোর্ট</li>
+  <li>ওয়েবসাইটের পারফরম্যান্স ও বিজ্ঞাপনের কার্যকারিতা পরিমাপ (যেমন Meta Pixel)</li>
+</ul>
+<h2>Third Parties</h2>
+<p>আপনার তথ্য বিক্রি করা হয় না। শুধু পেমেন্ট প্রসেসিং ও ডেলিভারির প্রয়োজনে বিশ্বস্ত সার্ভিস (যেমন EPS) ব্যবহার করা হয়।</p>
+<h2>Your Rights</h2>
+<p>আপনার তথ্য দেখতে, সংশোধন বা মুছে ফেলতে চাইলে আমাদের সাপোর্টে যোগাযোগ করুন।</p>
+      </article>
+    </div>
+  </section>
+
+  <script>
+    // Same logo/name as the shop, taken from admin settings.
+    fetch('/api/settings').then(r => r.ok ? r.json() : null).then(s => {
+      if (!s) return;
+      document.querySelectorAll('.logo').forEach(logo => {
+        const icon = logo.querySelector('.logo-icon'), text = logo.querySelector('span');
+        if (s.logoUrl && icon) {
+          const img = document.createElement('img'); img.src = s.logoUrl; img.alt = s.siteName || 'PixelSub';
+          icon.replaceChildren(img); icon.classList.add('logo-icon-image');
+        }
+        if (text && s.siteName) text.textContent = s.siteName;
+      });
+    }).catch(() => {});
+  </script>
+</body>
+</html>

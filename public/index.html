@@ -4,12 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="facebook-domain-verification" content="za5ndqm0vokz29wk9h90ryrnvk7s27" />
-  <title>PixelSub | প্রিমিয়াম ডিজিটাল প্রোডাক্ট ও সাবস্ক্রিপশন</title>
+  <title>PixelSub | Premium Digital Products &amp; Subscriptions</title>
   <meta name="description" content="PixelSub বাংলাদেশে প্রিমিয়াম ডিজিটাল প্রোডাক্ট, সফটওয়্যার সাবস্ক্রিপশন ও অনলাইন টুলসের বিশ্বস্ত ঠিকানা।">
-  <meta property="og:title" content="PixelSub | প্রিমিয়াম ডিজিটাল প্রোডাক্ট ও সাবস্ক্রিপশন">
+  <meta property="og:title" content="PixelSub | Premium Digital Products &amp; Subscriptions">
   <meta property="og:description" content="ChatGPT Plus, Canva Pro, Office 365 সহ আরও অনেক প্রোডাক্ট সেরা দামে। দ্রুত ডেলিভারি, ২৪/৭ সাপোর্ট।">
   <meta property="og:type" content="website">
-  <link rel="icon" type="image/png" href="favicon.png?v=2">
+  <link rel="icon" type="image/png" href="favicon.png?v=3">
+  <link rel="apple-touch-icon" href="favicon.png?v=3">
 
   <!-- Font Awesome -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
@@ -36,7 +37,7 @@
   <!-- End Meta Pixel Code -->
 </head>
 <body>
-  <a class="skip-link" href="#special-offers">প্রোডাক্টে যান</a>
+  <a class="skip-link" href="#all-products">Skip to products</a>
 
   <!-- ===== Header ===== -->
   <header class="header" id="header">
@@ -46,7 +47,7 @@
           <i class="fas fa-bars"></i>
         </button>
         <a href="#" class="logo">
-          <div class="logo-icon"><i class="fas fa-bolt"></i></div>
+          <div class="logo-icon logo-icon-image"><img src="logo.png" alt="PixelSub"></div>
           <span>PixelSub</span>
         </a>
       </div>
@@ -60,10 +61,10 @@
       </div>
 
       <nav class="header-nav" id="headerNav">
-        <a href="#all-products" class="header-nav-link">প্রোডাক্ট</a>
-        <a href="#how-to-order" class="header-nav-link">কীভাবে অর্ডার করবেন</a>
-        <a href="#why-choose-us" class="header-nav-link">কেন PixelSub?</a>
-        <a href="#support-cta" class="header-nav-link">যোগাযোগ</a>
+        <a href="#all-products" class="header-nav-link">Products</a>
+        <a href="#how-to-order" class="header-nav-link">How to Order</a>
+        <a href="#why-choose-us" class="header-nav-link">Why PixelSub?</a>
+        <a href="#support-cta" class="header-nav-link">Contact</a>
       </nav>
 
       <div class="header-actions">
@@ -72,7 +73,7 @@
           <span class="cart-badge" id="cartBadge" role="status" aria-live="polite">0</span>
         </button>
         <a href="#" class="login-btn" onclick="showToast('লগইন ফিচার শীঘ্রই আসছে!', 'success'); return false;">
-          <i class="fas fa-user"></i> লগইন
+          <i class="fas fa-user"></i> Login
         </a>
       </div>
     </div>
@@ -83,7 +84,7 @@
   <nav class="mobile-nav" id="mobileNav">
     <div class="mobile-nav-header">
       <a href="#" class="logo">
-        <div class="logo-icon"><i class="fas fa-bolt"></i></div>
+        <div class="logo-icon logo-icon-image"><img src="logo.png" alt="PixelSub"></div>
         <span>PixelSub</span>
       </a>
       <button class="mobile-nav-close" id="mobileNavClose" aria-label="মেনু বন্ধ করুন">
@@ -91,23 +92,23 @@
       </button>
     </div>
     <div class="mobile-nav-links">
-      <a href="#" class="active"><i class="fas fa-home"></i> হোম</a>
-      <a href="#all-products"><i class="fas fa-th-large"></i> সব প্রোডাক্ট</a>
+      <a href="#" class="active"><i class="fas fa-home"></i> Home</a>
+      <a href="#all-products"><i class="fas fa-th-large"></i> All Products</a>
       <div class="mobile-nav-divider"></div>
-      <a href="#" onclick="filterByCategory('ai-tools'); return false;"><i class="fas fa-robot"></i> এআই টুলস</a>
-      <a href="#" onclick="filterByCategory('writing-tools'); return false;"><i class="fas fa-pen-fancy"></i> রাইটিং টুলস</a>
-      <a href="#" onclick="filterByCategory('educational'); return false;"><i class="fas fa-graduation-cap"></i> শিক্ষা</a>
-      <a href="#" onclick="filterByCategory('graphics-tools'); return false;"><i class="fas fa-palette"></i> গ্রাফিক্স টুলস</a>
-      <a href="#" onclick="filterByCategory('graphics-resources'); return false;"><i class="fas fa-pen-nib"></i> গ্রাফিক্স রিসোর্স</a>
-      <a href="#" onclick="filterByCategory('software'); return false;"><i class="fas fa-laptop-code"></i> সফটওয়্যার ও অ্যাপ</a>
-      <a href="#" onclick="filterByCategory('vpn'); return false;"><i class="fas fa-shield-alt"></i> প্রিমিয়াম VPN</a>
-      <a href="#" onclick="filterByCategory('streaming'); return false;"><i class="fas fa-play-circle"></i> স্ট্রিমিং</a>
-      <a href="#" onclick="filterByCategory('gaming'); return false;"><i class="fas fa-gamepad"></i> গেমিং</a>
-      <a href="#" onclick="filterByCategory('marketing'); return false;"><i class="fas fa-chart-line"></i> মার্কেটিং টুলস</a>
-      <a href="#" onclick="filterByCategory('gift-cards'); return false;"><i class="fas fa-gift"></i> গিফট কার্ড</a>
-      <a href="#" onclick="filterByCategory('web-elements'); return false;"><i class="fas fa-code"></i> ওয়েব এলিমেন্টস</a>
+      <a href="#" onclick="filterByCategory('ai-tools'); return false;"><i class="fas fa-robot"></i> AI Tools</a>
+      <a href="#" onclick="filterByCategory('writing-tools'); return false;"><i class="fas fa-pen-fancy"></i> Writing Tools</a>
+      <a href="#" onclick="filterByCategory('educational'); return false;"><i class="fas fa-graduation-cap"></i> Educational</a>
+      <a href="#" onclick="filterByCategory('graphics-tools'); return false;"><i class="fas fa-palette"></i> Graphics Tools</a>
+      <a href="#" onclick="filterByCategory('graphics-resources'); return false;"><i class="fas fa-pen-nib"></i> Graphics Resources</a>
+      <a href="#" onclick="filterByCategory('software'); return false;"><i class="fas fa-laptop-code"></i> Software &amp; Apps</a>
+      <a href="#" onclick="filterByCategory('vpn'); return false;"><i class="fas fa-shield-alt"></i> Premium VPN</a>
+      <a href="#" onclick="filterByCategory('streaming'); return false;"><i class="fas fa-play-circle"></i> Streaming</a>
+      <a href="#" onclick="filterByCategory('gaming'); return false;"><i class="fas fa-gamepad"></i> Gaming</a>
+      <a href="#" onclick="filterByCategory('marketing'); return false;"><i class="fas fa-chart-line"></i> Marketing Tools</a>
+      <a href="#" onclick="filterByCategory('gift-cards'); return false;"><i class="fas fa-gift"></i> Gift Cards</a>
+      <a href="#" onclick="filterByCategory('web-elements'); return false;"><i class="fas fa-code"></i> Web Elements</a>
       <div class="mobile-nav-divider"></div>
-      <a href="#" onclick="showToast('লগইন ফিচার শীঘ্রই আসছে!', 'success'); return false;"><i class="fas fa-sign-in-alt"></i> লগইন / রেজিস্টার</a>
+      <a href="#" onclick="showToast('লগইন ফিচার শীঘ্রই আসছে!', 'success'); return false;"><i class="fas fa-sign-in-alt"></i> Login / Register</a>
     </div>
   </nav>
 
@@ -119,62 +120,23 @@
     </div>
   </section>
 
-  <!-- ===== Special Offer Section ===== -->
-  <section class="section" id="special-offers">
-    <div class="container">
-      <div class="section-divider">
-        <span class="line"></span>
-        <span class="label"><i class="fas fa-fire" aria-hidden="true"></i> স্পেশাল অফার</span>
-        <span class="line"></span>
-      </div>
-
-      <div class="product-slider-container">
-        <button class="slider-nav slider-prev" aria-label="আগেরটি"><i class="fas fa-chevron-left"></i></button>
-        <div class="product-slider" id="specialOfferSlider"></div>
-        <button class="slider-nav slider-next" aria-label="পরেরটি"><i class="fas fa-chevron-right"></i></button>
-      </div>
-    </div>
-  </section>
-
-  <!-- ===== Categories Section ===== -->
-  <section class="section" id="categories" style="padding-top: 20px;">
-    <div class="container">
-      <div class="section-title">
-        <h2>ক্যাটাগরি দেখুন</h2>
-        <p>আপনার প্রয়োজনের সেরা ডিজিটাল টুল খুঁজে নিন</p>
-      </div>
-      <div class="categories-grid" id="categoriesGrid"></div>
-    </div>
-  </section>
-
-  <!-- ===== Best Sellers Section ===== -->
-  <section class="section" id="best-sellers">
-    <div class="container">
-      <div class="section-divider">
-        <span class="line"></span>
-        <span class="label"><i class="fas fa-star" aria-hidden="true"></i> বেস্ট সেলার</span>
-        <span class="line"></span>
-      </div>
-      <div class="products-grid" id="bestSellersGrid"></div>
-    </div>
-  </section>
-
-  <!-- ===== All Products Section ===== -->
+  <!-- ===== Catalogue (all products) ===== -->
   <section class="section" id="all-products">
     <div class="container">
-      <div class="section-title">
-        <h2>সব প্রোডাক্ট</h2>
-        <p>আমাদের প্রিমিয়াম ডিজিটাল প্রোডাক্টের পুরো কালেকশন দেখুন</p>
+      <div class="section-head">
+        <span class="eyebrow">Catalogue</span>
+        <h2>Find Your Product</h2>
+        <p>স্ট্রিমিং, এআই টুলস, ডিজাইন ও VPN — সব অরিজিনাল প্রিমিয়াম অ্যাকাউন্ট, ওয়ারেন্টি সহ।</p>
       </div>
+      <div class="tabs" id="categoriesGrid" role="tablist" aria-label="Product categories"></div>
       <div class="products-grid" id="allProductsGrid"></div>
     </div>
   </section>
-
   <!-- ===== Customer Reviews ===== -->
   <section class="section" id="customer-reviews">
     <div class="container">
       <div class="section-title">
-        <h2 style="font-size:1.2rem;">আমাদের কাস্টমারদের রিভিউ ও অর্ডার সম্পন্ন করার প্রুফ</h2>
+        <h2 style="font-size:1.2rem;">Customer Reviews &amp; Order Proof</h2>
       </div>
       <div class="reviews-gallery" id="reviewsGallery">
         <!-- Loaded dynamically -->
@@ -186,8 +148,8 @@
   <section class="section" id="support-cta" style="padding:0;">
     <div class="support-section-wrap">
       <div class="support-card">
-        <span class="support-tag">আমাদের সাথে যোগাযোগ করুন</span>
-        <h2 class="support-heading">কিছু জানার আছে?</h2>
+        <span class="support-tag">Contact Us</span>
+        <h2 class="support-heading">Have a Question?</h2>
         <p class="support-desc">আপনার কোনো প্রশ্ন, সমস্যা বা সহযোগিতার প্রয়োজন হলে আমাদের সাপোর্ট টিমের সাথে নির্দ্বিধায় যোগাযোগ করুন।<br>আমরা সর্বদা আপনার পাশে আছি এবং দ্রুততম সময়ে প্রয়োজনীয় সহযোগিতা দেওয়ার চেষ্টা করি।</p>
         <a href="#" id="supportWhatsappBtn" class="support-btn support-btn-wa" target="_blank">
           <i class="fab fa-whatsapp"></i> WhatsApp-এ মেসেজ করুন
@@ -196,36 +158,64 @@
     </div>
   </section>
 
+  <!-- ===== Warranty ===== -->
+  <section class="section" id="warranty">
+    <div class="container">
+      <div class="section-title">
+        <h2>Warranty &amp; Guarantee</h2>
+        <p>কিনে নিশ্চিন্তে থাকুন — প্ল্যানের পুরো মেয়াদে আমরা আপনার পাশে আছি</p>
+      </div>
+      <div class="warranty-grid">
+        <div class="warranty-card">
+          <i class="fas fa-shield-alt" aria-hidden="true"></i>
+          <h3>Full-Period Warranty</h3>
+          <p>অ্যাকাউন্ট কাজ না করলে বা সময়ের আগে শেষ হয়ে গেলে বিকল্প অ্যাকাউন্ট বা রিফান্ড।</p>
+        </div>
+        <div class="warranty-card">
+          <i class="fas fa-rotate-left" aria-hidden="true"></i>
+          <h3>24-Hour Refund</h3>
+          <p>কেনার ২৪ ঘণ্টার মধ্যে সমস্যা জানালে শর্ত সাপেক্ষে টাকা ফেরত।</p>
+        </div>
+        <div class="warranty-card">
+          <i class="fas fa-headset" aria-hidden="true"></i>
+          <h3>Fast Support</h3>
+          <p>অর্ডার নম্বর দিয়ে হোয়াটসঅ্যাপে মেসেজ করলেই আমরা সমাধানে সাহায্য করব।</p>
+        </div>
+      </div>
+      <p class="warranty-more"><a href="warranty.html">View Warranty Terms <i class="fas fa-arrow-right"></i></a></p>
+    </div>
+  </section>
+
   <!-- ===== How to Order ===== -->
   <section class="section" id="how-to-order" style="background: linear-gradient(135deg, #eef4ff 0%, #f0f7ff 50%, #e8f0fe 100%);">
     <div class="container">
       <div class="hto-header">
-        <h2 class="hto-title">কিভাবে অর্ডার করবেন?</h2>
+        <h2 class="hto-title">How to Order</h2>
         <p class="hto-subtitle">মাত্র কয়েকটি সহজ ধাপে আপনার পছন্দের প্রোডাক্ট পেয়ে যান</p>
       </div>
       <div class="hto-steps">
         <div class="hto-step">
           <div class="hto-num">০১</div>
           <div class="hto-line"></div>
-          <h3>প্রোডাক্ট বেছে নিন</h3>
+          <h3>Choose a Product</h3>
           <p>আপনার পছন্দের প্রোডাক্ট ও প্ল্যান সিলেক্ট করুন।</p>
         </div>
         <div class="hto-step">
           <div class="hto-num">০২</div>
           <div class="hto-line"></div>
-          <h3>চেকআউট করুন</h3>
+          <h3>Checkout</h3>
           <p>আপনার তথ্য দিন এবং অর্ডার ফর্ম পূরণ করুন।</p>
         </div>
         <div class="hto-step">
           <div class="hto-num">০৩</div>
           <div class="hto-line"></div>
-          <h3>পেমেন্ট করুন</h3>
+          <h3>Pay Online</h3>
           <p>EPS পেমেন্ট গেটওয়ে দিয়ে অনলাইনে পেমেন্ট করুন — ম্যানুয়াল TrxID লাগবে না।</p>
         </div>
         <div class="hto-step">
           <div class="hto-num">০৪</div>
           <div class="hto-line hto-line-last"></div>
-          <h3>ডেলিভারি পান</h3>
+          <h3>Get Delivery</h3>
           <p>পেমেন্ট সম্পন্ন হলে পার্সোনাল প্রোডাক্ট সাথে সাথে অটো ডেলিভারি হবে; শেয়ার্ড প্রোডাক্ট আমাদের টিম ডেলিভারি দেবে।</p>
         </div>
       </div>
@@ -236,7 +226,7 @@
   <section class="section" id="why-choose-us" style="background: var(--bg-secondary);">
     <div class="container">
       <div class="section-title">
-        <h2>কেন PixelSub বেছে নেবেন?</h2>
+        <h2>Why Choose PixelSub?</h2>
         <p>সেরা ডিজিটাল প্রোডাক্ট ও নির্ভরযোগ্য সার্ভিস একসাথে</p>
       </div>
       <div class="features-grid" id="featuresGrid"></div>
@@ -249,7 +239,7 @@
       <div class="footer-main">
         <div class="footer-brand">
           <a href="#" class="logo">
-            <div class="logo-icon"><i class="fas fa-bolt"></i></div>
+            <div class="logo-icon logo-icon-image"><img src="logo.png" alt="PixelSub"></div>
             <span>PixelSub</span>
           </a>
           <p>PixelSub বাংলাদেশে প্রিমিয়াম ডিজিটাল প্রোডাক্ট, সফটওয়্যার সাবস্ক্রিপশন ও অনলাইন টুলসের বিশ্বস্ত ঠিকানা। সেরা দামে, দ্রুত ডেলিভারি ও ২৪/৭ সাপোর্ট।</p>
@@ -263,36 +253,38 @@
         </div>
 
         <div class="footer-col">
-          <h4>দ্রুত লিংক</h4>
+          <h4>Quick Links</h4>
           <ul>
-            <li><a href="#">হোম</a></li>
-            <li><a href="#all-products">সব প্রোডাক্ট</a></li>
-            <li><a href="#best-sellers">বেস্ট সেলার</a></li>
-            <li><a href="#special-offers">স্পেশাল অফার</a></li>
-            <li><a href="#">আমার অ্যাকাউন্ট</a></li>
+            <li><a href="#">Home</a></li>
+            <li><a href="#all-products">All Products</a></li>
+            <li><a href="#all-products">Best Sellers</a></li>
+            <li><a href="#all-products">Special Offers</a></li>
+            <li><a href="#">My Account</a></li>
           </ul>
         </div>
 
         <div class="footer-col">
-          <h4>ক্যাটাগরি</h4>
+          <h4>Categories</h4>
           <ul>
-            <li><a href="#" onclick="filterByCategory('ai-tools'); return false;">এআই টুলস</a></li>
-            <li><a href="#" onclick="filterByCategory('writing-tools'); return false;">রাইটিং টুলস</a></li>
-            <li><a href="#" onclick="filterByCategory('educational'); return false;">শিক্ষা</a></li>
-            <li><a href="#" onclick="filterByCategory('graphics-tools'); return false;">গ্রাফিক্স টুলস</a></li>
-            <li><a href="#" onclick="filterByCategory('streaming'); return false;">স্ট্রিমিং</a></li>
-            <li><a href="#" onclick="filterByCategory('software'); return false;">সফটওয়্যার</a></li>
+            <li><a href="#" onclick="filterByCategory('ai-tools'); return false;">AI Tools</a></li>
+            <li><a href="#" onclick="filterByCategory('writing-tools'); return false;">Writing Tools</a></li>
+            <li><a href="#" onclick="filterByCategory('educational'); return false;">Educational</a></li>
+            <li><a href="#" onclick="filterByCategory('graphics-tools'); return false;">Graphics Tools</a></li>
+            <li><a href="#" onclick="filterByCategory('streaming'); return false;">Streaming</a></li>
+            <li><a href="#" onclick="filterByCategory('software'); return false;">Software</a></li>
           </ul>
         </div>
 
         <div class="footer-col">
-          <h4>সাপোর্ট</h4>
+          <h4>Support</h4>
           <ul>
-            <li><a href="#">যোগাযোগ করুন</a></li>
-            <li><a href="#">সাধারণ প্রশ্ন</a></li>
-            <li><a href="#">প্রাইভেসি পলিসি</a></li>
-            <li><a href="#">রিফান্ড পলিসি</a></li>
-            <li><a href="#">শর্তাবলি</a></li>
+            <li><a href="about.html">About Us</a></li>
+            <li><a href="warranty.html">Warranty</a></li>
+            <li><a href="index.html#support-cta">Contact Us</a></li>
+            <li><a href="index.html#how-to-order">How to Order</a></li>
+            <li><a href="privacy.html">Privacy Policy</a></li>
+            <li><a href="refund.html">Refund Policy</a></li>
+            <li><a href="terms.html">Terms &amp; Conditions</a></li>
           </ul>
         </div>
       </div>
@@ -301,11 +293,11 @@
         <div class="footer-bottom-inner">
           <p>&copy; ২০২৪ PixelSub. সর্বস্বত্ব সংরক্ষিত। প্রোডাক্টের নাম ও লোগো সংশ্লিষ্ট কোম্পানির ট্রেডমার্ক।</p>
           <div class="payment-methods">
-            <span>পেমেন্ট মাধ্যম:</span>
+            <span>We Accept:</span>
             <div class="payment-icons">
               <span class="payment-icon">EPS</span>
-              <span class="payment-icon">কার্ড</span>
-              <span class="payment-icon">মোবাইল ব্যাংকিং</span>
+              <span class="payment-icon">Cards</span>
+              <span class="payment-icon">Mobile Banking</span>
             </div>
           </div>
         </div>
@@ -317,7 +309,7 @@
   <div class="cart-overlay" id="cartOverlay"></div>
   <div class="cart-sidebar" id="cartSidebar">
     <div class="cart-header">
-      <h3><i class="fas fa-shopping-cart"></i> শপিং কার্ট</h3>
+      <h3><i class="fas fa-shopping-cart"></i> Shopping Cart</h3>
       <button class="cart-close" id="cartClose" aria-label="কার্ট বন্ধ করুন">
         <i class="fas fa-times"></i>
       </button>
@@ -334,7 +326,7 @@
         <span id="cartSubtotal">৳0</span>
       </div>
       <button class="checkout-btn" onclick="goToCheckout()">
-        <i class="fas fa-lock"></i> চেকআউটে যান
+        <i class="fas fa-lock"></i> Proceed to Checkout
       </button>
     </div>
   </div>

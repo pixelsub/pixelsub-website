@@ -50,8 +50,13 @@ function initLogin() {
 
       if (res.ok) {
         showAdmin();
-      } else {
+      } else if (res.status === 401) {
         errorEl.textContent = 'Invalid username or password';
+      } else {
+        // e.g. 503 when the database is not configured, 429 when rate limited —
+        // show the real reason instead of blaming the password.
+        const data = await res.json().catch(() => ({}));
+        errorEl.textContent = data.error || `Login failed (error ${res.status})`;
       }
     } catch (e) {
       errorEl.textContent = 'Server error. Please try again.';

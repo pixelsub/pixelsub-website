@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>About Us — PixelSub</title>
+  <meta name="description" content="PixelSub বাংলাদেশের মানুষের জন্য প্রিমিয়াম ডিজিটাল প্রোডাক্ট ও সাবস্ক্রিপশনের একটি বিশ্বস্ত অনলাইন শপ।">
+  <link rel="icon" type="image/png" href="favicon.png?v=3">
+  <link rel="apple-touch-icon" href="favicon.png?v=3">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="theme.css">
+</head>
+<body>
+  <header class="header" id="header">
+    <div class="container header-inner">
+      <div class="header-left">
+        <a href="index.html" class="logo">
+          <div class="logo-icon logo-icon-image"><img src="logo.png" alt="PixelSub"></div>
+          <span>PixelSub</span>
+        </a>
+      </div>
+      <div class="header-actions">
+        <a href="index.html" class="login-btn"><i class="fas fa-arrow-left"></i> Back to Shop</a>
+      </div>
+    </div>
+  </header>
+
+  <section class="checkout-page">
+    <div class="container info-wrap">
+      <nav class="info-nav" aria-label="Information pages">
+          <a href="refund.html">Refund Policy</a>
+          <a href="privacy.html">Privacy Policy</a>
+          <a href="warranty.html">Warranty</a>
+          <a href="terms.html">Terms &amp; Conditions</a>
+          <a href="about.html" class="active">About Us</a>
+      </nav>
+      <article class="info-card">
+        <h1>About Us</h1>
+        <p class="info-lead">PixelSub বাংলাদেশের মানুষের জন্য প্রিমিয়াম ডিজিটাল প্রোডাক্ট ও সাবস্ক্রিপশনের একটি বিশ্বস্ত অনলাইন শপ।</p>
+        <h2>Who We Are</h2>
+<p>PixelSub এ আপনি ChatGPT, Claude, CapCut, Canva, Netflix-এর মতো জনপ্রিয় সাবস্ক্রিপশন ও টুলস সাশ্রয়ী দামে কিনতে পারবেন। আমাদের লক্ষ্য হলো ডলারে পেমেন্ট করার ঝামেলা ছাড়াই বাংলাদেশি ব্যবহারকারীদের হাতে সেরা ডিজিটাল সার্ভিস পৌঁছে দেওয়া।</p>
+<h2>What We Offer</h2>
+<ul>
+  <li><strong>পার্সোনাল প্রোডাক্ট</strong> — আপনার নিজের ইমেইলে অ্যাক্টিভ হয়। পেমেন্ট সম্পন্ন হলে সাথে সাথে স্বয়ংক্রিয়ভাবে ডেলিভারি হয়।</li>
+  <li><strong>শেয়ার্ড প্রোডাক্ট</strong> — কম দামে শেয়ার্ড অ্যাক্সেস। আমাদের টিম ম্যানুয়ালি ডেলিভারি দেয়।</li>
+  <li><strong>নিরাপদ পেমেন্ট</strong> — EPS পেমেন্ট গেটওয়ের মাধ্যমে অনলাইনে পেমেন্ট; TrxID দেওয়ার ঝামেলা নেই।</li>
+  <li><strong>সাপোর্ট</strong> — কেনার আগে ও পরে যেকোনো সমস্যায় আমরা পাশে আছি।</li>
+</ul>
+<h2>Contact</h2>
+<p>যেকোনো প্রশ্ন বা সমস্যায় হোয়াটসঅ্যাপে আমাদের মেসেজ করুন। সাধারণত অল্প সময়ের মধ্যেই উত্তর দেওয়া হয়।</p>
+      </article>
+    </div>
+  </section>
+
+  <script>
+    // Same logo/name as the shop, taken from admin settings.
+    fetch('/api/settings').then(r => r.ok ? r.json() : null).then(s => {
+      if (!s) return;
+      document.querySelectorAll('.logo').forEach(logo => {
+        const icon = logo.querySelector('.logo-icon'), text = logo.querySelector('span');
+        if (s.logoUrl && icon) {
+          const img = document.createElement('img'); img.src = s.logoUrl; img.alt = s.siteName || 'PixelSub';
+          icon.replaceChildren(img); icon.classList.add('logo-icon-image');
+        }
+        if (text && s.siteName) text.textContent = s.siteName;
+      });
+    }).catch(() => {});
+  </script>
+</body>
+</html>

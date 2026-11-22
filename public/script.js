@@ -149,19 +149,20 @@ function applySocialLinks() {
 // Icon colours stay distinct so categories are easy to tell apart, but sit in
 // the blue/teal range around the brand rather than a full rainbow.
 const categories = [
-  { id: "all", name: "সব প্রোডাক্ট", icon: "fas fa-th-large", color: "#1560f0" },
-  { id: "ai-tools", name: "এআই টুলস", icon: "fas fa-robot", color: "#0e9bb3" },
-  { id: "writing-tools", name: "রাইটিং টুলস", icon: "fas fa-pen-fancy", color: "#5b6ef5" },
-  { id: "educational", name: "শিক্ষা", icon: "fas fa-graduation-cap", color: "#e0a11b" },
-  { id: "graphics-tools", name: "গ্রাফিক্স টুলস", icon: "fas fa-palette", color: "#7c5cf0" },
-  { id: "graphics-resources", name: "গ্রাফিক্স রিসোর্স", icon: "fas fa-pen-nib", color: "#12a37f" },
-  { id: "software", name: "সফটওয়্যার ও অ্যাপ", icon: "fas fa-laptop-code", color: "#0d47c4" },
-  { id: "vpn", name: "প্রিমিয়াম VPN", icon: "fas fa-shield-alt", color: "#4d87f5" },
-  { id: "streaming", name: "স্ট্রিমিং", icon: "fas fa-play-circle", color: "#0e7490" },
-  { id: "gaming", name: "গেমিং", icon: "fas fa-gamepad", color: "#12a37f" },
-  { id: "marketing", name: "মার্কেটিং টুলস", icon: "fas fa-chart-line", color: "#c98a10" },
-  { id: "gift-cards", name: "গিফট কার্ড", icon: "fas fa-gift", color: "#7c5cf0" },
-  { id: "web-elements", name: "ওয়েব এলিমেন্টস", icon: "fas fa-code", color: "#0e9bb3" }
+  { id: "all", name: "All Products", icon: "fas fa-th-large", color: "#1560f0" },
+  { id: "ai-tools", name: "AI Tools", icon: "fas fa-robot", color: "#0e9bb3" },
+  { id: "writing-tools", name: "Writing Tools", icon: "fas fa-pen-fancy", color: "#5b6ef5" },
+  { id: "educational", name: "Educational", icon: "fas fa-graduation-cap", color: "#e0a11b" },
+  { id: "graphics-tools", name: "Graphics Tools", icon: "fas fa-palette", color: "#7c5cf0" },
+  { id: "graphics-resources", name: "Graphics Resources", icon: "fas fa-pen-nib", color: "#12a37f" },
+  { id: "software", name: "Software & Apps", icon: "fas fa-laptop-code", color: "#0d47c4" },
+  { id: "vpn", name: "Premium VPN", icon: "fas fa-shield-alt", color: "#4d87f5" },
+  { id: "streaming", name: "Streaming", icon: "fas fa-play-circle", color: "#0e7490" },
+  { id: "gaming", name: "Gaming", icon: "fas fa-gamepad", color: "#12a37f" },
+  { id: "marketing", name: "Marketing Tools", icon: "fas fa-chart-line", color: "#c98a10" },
+  { id: "gift-cards", name: "Gift Cards", icon: "fas fa-gift", color: "#7c5cf0" },
+  { id: "web-elements", name: "Web Elements", icon: "fas fa-code", color: "#0e9bb3" },
+  { id: "payment", name: "Payment & Crypto", icon: "fas fa-wallet", color: "#1ba37b" }
 ];
 
 // ============ Cart State ============
@@ -222,17 +223,17 @@ document.addEventListener('DOMContentLoaded', async () => {
 const FALLBACK_SLIDES = [
   {
     gradient: "linear-gradient(135deg, #1560f0 0%, #0d47c4 60%, #0a3694 100%)",
-    title: "প্রিমিয়াম ডিজিটাল প্রোডাক্ট",
+    title: "Premium Digital Products",
     subtitle: "সেরা টুলস পান অবিশ্বাস্য দামে"
   },
   {
     gradient: "linear-gradient(135deg, #1c2434 0%, #24304a 60%, #141a26 100%)",
-    title: "বিশ্বস্ত সাবস্ক্রিপশন",
+    title: "Trusted Subscriptions",
     subtitle: "ওয়ারেন্টি সহ আসল অ্যাকাউন্ট, দ্রুত ডেলিভারি"
   },
   {
     gradient: "linear-gradient(135deg, #12a37f 0%, #0e8265 60%, #0a6650 100%)",
-    title: "বাংলাদেশে সেরা দাম",
+    title: "Best Prices in Bangladesh",
     subtitle: "EPS দিয়ে নিরাপদ অনলাইন পেমেন্ট"
   }
 ];
@@ -263,10 +264,10 @@ async function initHeroCarousel() {
       <div class="hero-slide" style="background: ${slide.gradient};">
         <div class="hero-slide-content">
           <div class="hero-text-overlay">
-            <span class="hero-eyebrow">প্রিমিয়াম অ্যাকাউন্ট</span>
+            <span class="hero-eyebrow">Premium Accounts</span>
             <h1>${slide.title}</h1>
             <p>${slide.subtitle}</p>
-            <a href="#all-products" class="btn btn-primary">এখনই কিনুন <i class="fas fa-arrow-right"></i></a>
+            <a href="#all-products" class="btn btn-primary">Shop Now <i class="fas fa-arrow-right"></i></a>
           </div>
         </div>
       </div>
@@ -322,126 +323,107 @@ async function initHeroCarousel() {
   });
 }
 
-// ============ Render Categories ============
+// ============ Catalogue tabs ============
+// Same layout as reseller.pixelsub.shop: All / Popular / one tab per category
+// that actually has products / New.
+let activeTab = 'all';
+
 function renderCategories() {
-  const grid = document.getElementById('categoriesGrid');
-  if (!grid) return;
-  grid.innerHTML = categories.map(cat => `
-    <div class="category-card ${cat.id === 'all' ? 'active' : ''}" data-category="${cat.id}" onclick="filterByCategory('${cat.id}')">
-      <div class="category-icon" style="color: ${cat.color}"><i class="${cat.icon}"></i></div>
-      <h3>${cat.name}</h3>
-    </div>
+  const tabs = document.getElementById('categoriesGrid');
+  if (!tabs) return;
+  const used = new Set(products.map(p => p.category));
+  const list = [
+    { id: 'all', name: 'All' },
+    { id: 'popular', name: 'Popular' },
+    ...categories.filter(c => c.id !== 'all' && used.has(c.id)),
+    { id: 'new', name: 'New' }
+  ];
+  tabs.innerHTML = list.map(t => `
+    <button type="button" class="tab ${t.id === activeTab ? 'active' : ''}" role="tab"
+            aria-selected="${t.id === activeTab}" data-category="${t.id}"
+            onclick="filterByCategory('${t.id}', false)">${escapeAttr(t.name)}</button>
   `).join('');
 }
 
-// ============ Render Special Offers ============
-function createOfferCard(product) {
-  const badgeHTML = product.badge ? `
-    <div class="product-badges">
-      <span class="badge badge-${product.badge}">${product.badge === 'sale' ? 'অফার!' : product.badge === 'hot' ? 'হট' : 'নতুন'}</span>
-    </div>
-  ` : '';
-  const priceHTML = product.originalPrice ? `
-    <span class="original-price">৳${product.originalPrice.toLocaleString('bn-BD')}</span>
-    <span class="current-price">৳${product.price.toLocaleString('bn-BD')}</span>
-  ` : `<span class="current-price">৳${product.price.toLocaleString('bn-BD')}</span>`;
-  const productUrl = `product.html?id=${product.id}`;
-  const sold = product.inStock === false;
-  return `
-    <div class="product-card ${sold ? 'is-sold-out' : ''}" data-id="${product.id}" data-category="${product.category}">
-      <div class="product-image" onclick="window.location.href='${productUrl}'">
-        <img src="${product.image}" alt="${product.name}" loading="lazy">
-        ${badgeHTML}
-        ${sold ? stockOverlay() : ''}
-      </div>
-      <div class="product-info">
-        <h4><a href="${productUrl}">${product.name}</a></h4>
-        <div class="product-price">${priceHTML}</div>
-        <a class="buy-now-btn" href="${productUrl}">
-          <i class="fas fa-eye"></i> বিস্তারিত দেখুন
-        </a>
-      </div>
-    </div>
-  `;
+function productsForTab(tab) {
+  if (tab === 'all') return products;
+  if (tab === 'popular') return products.filter(p => p.featured || p.bestSeller);
+  if (tab === 'new') return products.filter(p => p.badge === 'new');
+  return products.filter(p => p.category === tab);
 }
 
-// Ribbon drawn over the image of a sold-out product.
-function stockOverlay() {
-  return '<div class="stock-overlay"><span>স্টক নেই</span></div>';
-}
+// Kept for pages/sections that still call them; the home page no longer has
+// separate offer and best-seller sections.
+function renderSpecialOffers() {}
+function renderBestSellers() {}
 
-function renderSpecialOffers() {
-  const slider = document.getElementById('specialOfferSlider');
-  if (!slider) return;
-  const featured = products.filter(p => p.featured);
-  slider.innerHTML = featured.map(p => createOfferCard(p)).join('');
-  initProductSlider();
-}
-
-// ============ Render Best Sellers ============
-function renderBestSellers() {
-  const grid = document.getElementById('bestSellersGrid');
-  if (!grid) return;
-  const best = products.filter(p => p.bestSeller);
-  grid.innerHTML = best.map(p => createProductCard(p)).join('');
-}
-
-// ============ Render All Products ============
-function renderAllProducts(filter = 'all') {
+function renderAllProducts(filter = activeTab) {
   const grid = document.getElementById('allProductsGrid');
   if (!grid) return;
-  const filtered = filter === 'all' ? products : products.filter(p => p.category === filter);
+  const filtered = productsForTab(filter);
   if (filtered.length === 0) {
-    grid.innerHTML = `<div style="grid-column:1/-1;text-align:center;padding:50px;color:#999;"><i class="fas fa-search" style="font-size:2rem;margin-bottom:12px;display:block;opacity:0.4;"></i><p>এই ক্যাটাগরিতে কোনো প্রোডাক্ট পাওয়া যায়নি।</p></div>`;
+    grid.innerHTML = `<div class="pc-empty"><i class="fas fa-search" aria-hidden="true"></i><p>এই ক্যাটাগরিতে কোনো প্রোডাক্ট পাওয়া যায়নি।</p></div>`;
     return;
   }
   grid.innerHTML = filtered.map(p => createProductCard(p)).join('');
 }
 
-// ============ Create Product Card ============
+// ============ Product Card ============
+// Mirrors the reseller site's card: logo on a tinted tile, category, name,
+// two-line description, stock note and price. Images are expected to be
+// transparent PNG logos, so they are contained, never cropped.
+const CARD_BADGES = { sale: 'Sale', hot: 'Hot', new: 'New' };
+
+function cardDescription(text) {
+  const first = String(text || '').split(/\n/).map(s => s.trim()).find(Boolean) || '';
+  return first.length > 110 ? first.slice(0, 107).trimEnd() + '…' : first;
+}
+
 function createProductCard(product) {
-  const badgeHTML = product.badge ? `
-    <div class="product-badges">
-      <span class="badge badge-${product.badge}">${product.badge === 'sale' ? 'অফার!' : product.badge === 'hot' ? 'হট' : 'নতুন'}</span>
-    </div>
-  ` : '';
-
-  const priceHTML = product.originalPrice ? `
-    <span class="original-price">৳${product.originalPrice.toLocaleString('bn-BD')}</span>
-    <span class="current-price">৳${product.price.toLocaleString('bn-BD')}</span>
-  ` : `<span class="current-price">৳${product.price.toLocaleString('bn-BD')}</span>`;
-
-  const productUrl = `product.html?id=${product.id}`;
+  const url = `product.html?id=${product.id}`;
   const sold = product.inStock === false;
+  const catName = categories.find(c => c.id === product.category)?.name || product.category || '';
+  const badge = product.badge ? `<span class="pc-new">${CARD_BADGES[product.badge] || escapeAttr(product.badge)}</span>` : '';
+  const hasDeal = product.originalPrice && product.originalPrice > product.price;
+  const deal = hasDeal ? `<span class="pc-deal">-${Math.round((1 - product.price / product.originalPrice) * 100)}%</span>` : '';
+  const media = product.image
+    ? `<img src="${escapeAttr(product.image)}" alt="${escapeAttr(product.name)}" loading="lazy">`
+    : `<span class="pc-logo">${escapeAttr((product.name || '?').charAt(0))}</span>`;
 
   return `
-    <div class="product-card ${sold ? 'is-sold-out' : ''}" data-id="${product.id}" data-category="${product.category}">
-      <div class="product-image" onclick="window.location.href='${productUrl}'">
-        <img src="${product.image}" alt="${product.name}" loading="lazy">
-        ${badgeHTML}
-        ${sold ? stockOverlay() : ''}
+    <a class="product-card${sold ? ' is-sold-out' : ''}" href="${url}" data-id="${product.id}" data-category="${escapeAttr(product.category)}">
+      <div class="pc-media">${badge}${deal}${media}</div>
+      <div class="pc-body">
+        <span class="pc-cat">${escapeAttr(catName)}</span>
+        <h3>${escapeAttr(product.name)}</h3>
+        <p class="pc-desc">${escapeAttr(cardDescription(product.description))}</p>
+        <div class="pc-meta"><span></span>${sold ? '<span class="pc-out">Out of stock</span>' : ''}</div>
+        <div class="pc-price">
+          <strong>৳${product.price.toLocaleString('bn-BD')}</strong>
+          ${hasDeal ? `<s>৳${product.originalPrice.toLocaleString('bn-BD')}</s>` : ''}
+        </div>
       </div>
-      <div class="product-info">
-        <h4><a href="${productUrl}">${product.name}</a></h4>
-        <div class="product-price">${priceHTML}</div>
-        <a class="buy-now-btn" href="${productUrl}">
-          ${sold ? '<i class="fas fa-eye"></i> বিস্তারিত দেখুন' : '<i class="fas fa-bolt"></i> এখনই কিনুন'}
-        </a>
-      </div>
-    </div>
+    </a>
   `;
 }
 
-// ============ Filter by Category ============
-function filterByCategory(categoryId) {
-  document.querySelectorAll('.category-card').forEach(card => {
-    card.classList.toggle('active', card.dataset.category === categoryId);
-  });
-  const section = document.getElementById('all-products');
-  if (section) section.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  setTimeout(() => renderAllProducts(categoryId), 300);
-}
+const createOfferCard = createProductCard;
 
+// ============ Filter by Category ============
+// `scroll` is false when the click came from the tabs themselves (already in view).
+function filterByCategory(categoryId, scroll = true) {
+  activeTab = categoryId;
+  document.querySelectorAll('#categoriesGrid .tab').forEach(tab => {
+    const on = tab.dataset.category === categoryId;
+    tab.classList.toggle('active', on);
+    tab.setAttribute('aria-selected', on);
+  });
+  if (scroll) {
+    const section = document.getElementById('all-products');
+    if (section) section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  renderAllProducts(categoryId);
+}
 // ============ Product Slider ============
 function initProductSlider() {
   const container = document.querySelector('.product-slider-container');
@@ -481,10 +463,10 @@ function renderFeatures() {
   const grid = document.getElementById('featuresGrid');
   if (!grid) return;
   const features = [
-    { icon: "fas fa-bolt", title: "দ্রুত ডেলিভারি", desc: "কেনার পরে ১-১০ মিনিটের মধ্যে আপনার প্রোডাক্ট ডেলিভারি পাবেন।" },
-    { icon: "fas fa-headset", title: "২৪/৭ সাপোর্ট", desc: "আমাদের সাপোর্ট টিম সারাক্ষণ আপনার পাশে আছে।" },
-    { icon: "fas fa-shield-alt", title: "নিরাপদ পেমেন্ট", desc: "EPS পেমেন্ট গেটওয়ে দিয়ে নিরাপদে অনলাইনে পেমেন্ট করুন। পেমেন্ট নিজে থেকেই কনফার্ম হবে।" },
-    { icon: "fas fa-undo", title: "মানি-ব্যাক গ্যারান্টি", desc: "সন্তুষ্ট নন? কেনার ২৪ ঘণ্টার মধ্যে পুরো টাকা ফেরত।" }
+    { icon: "fas fa-bolt", title: "Instant Delivery", desc: "কেনার পরে ১-১০ মিনিটের মধ্যে আপনার প্রোডাক্ট ডেলিভারি পাবেন।" },
+    { icon: "fas fa-headset", title: "24/7 Support", desc: "আমাদের সাপোর্ট টিম সারাক্ষণ আপনার পাশে আছে।" },
+    { icon: "fas fa-shield-alt", title: "Secure Payment", desc: "EPS পেমেন্ট গেটওয়ে দিয়ে নিরাপদে অনলাইনে পেমেন্ট করুন। পেমেন্ট নিজে থেকেই কনফার্ম হবে।" },
+    { icon: "fas fa-undo", title: "Money-back Guarantee", desc: "সন্তুষ্ট নন? কেনার ২৪ ঘণ্টার মধ্যে পুরো টাকা ফেরত।" }
   ];
   grid.innerHTML = features.map(f => `
     <div class="feature-card">
@@ -557,7 +539,7 @@ function initSearch() {
           <div class="sr-info">
             <h4>${p.name}</h4>
             <p>৳${p.price.toLocaleString('bn-BD')}${
-              p.inStock === false ? ' <span class="sr-out">স্টক নেই</span>' : ''
+              p.inStock === false ? ' <span class="sr-out">Stock out</span>' : ''
             }</p>
           </div>
         </div>

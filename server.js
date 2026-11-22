@@ -88,13 +88,26 @@ async function sendMetaPurchaseEvent({ orderId, total, email, phone, name, userA
 }
 
 // ===== Database Setup =====
-const HAS_DB = !!process.env.DATABASE_URL;
-const pool = HAS_DB
+// No DATABASE_URL on a local machine → use a throwaway in-memory database so
+// localhost still shows products and the admin panel. Never in production.
+const USE_DEV_DB = !process.env.DATABASE_URL && !IS_PROD;
+const HAS_DB = !!process.env.DATABASE_URL || USE_DEV_DB;
+const pool = process.env.DATABASE_URL
   ? new Pool({
       connectionString: process.env.DATABASE_URL,
       ssl: { rejectUnauthorized: false }
     })
-  : null;
+  : USE_DEV_DB ? require('./lib/dev-db').createDevPool() : null;
+
+if (USE_DEV_DB) {
+  // The dev database starts empty every time, so it always needs an admin.
+  if (!process.env.ADMIN_PASSWORD) process.env.ADMIN_PASSWORD = 'admin123';
+  console.warn(
+    '⚠️  DATABASE_URL is not set — using a temporary in-memory database (local dev only).\n' +
+    `   Admin login: ${process.env.ADMIN_USERNAME || 'admin'} / (ADMIN_PASSWORD from .env, or "admin123")\n` +
+    '   Everything you change is lost when the server stops.'
+  );
+}
 
 // ===== Initialize Database Tables =====
 async function initDB() {
@@ -242,43 +255,8 @@ async function initDB() {
       );
     `);
 
-    // Check if products exist
-    const productCount = await client.query('SELECT COUNT(*) FROM products');
-    if (parseInt(productCount.rows[0].count) === 0) {
-      // Seed default products
-      const defaultProducts = [
-        ['ChatGPT Plus Subscription', 'ai-tools', 650, 1200, 'https://images.unsplash.com/photo-1677442136019-21780ecad995?w=400&h=400&fit=crop', 'hot', 'Access GPT-4o, DALL·E, and advanced features. Fast and reliable.', true, true],
-        ['Canva Pro Premium', 'graphics-tools', 150, 350, 'https://images.unsplash.com/photo-1611532736597-de2d4265fba3?w=400&h=400&fit=crop', 'sale', 'Unlock all Canva Pro features — premium templates, brand kit, magic resize & more.', true, true],
-        ['Quillbot Premium', 'writing-tools', 179, 400, 'https://images.unsplash.com/photo-1455390582262-044cdead277a?w=400&h=400&fit=crop', 'sale', 'Premium paraphrasing tool with unlimited rewrites and grammar checker.', true, false],
-        ['Grammarly Premium', 'writing-tools', 250, 600, 'https://images.unsplash.com/photo-1586281380349-632531db7ed4?w=400&h=400&fit=crop', 'sale', 'Advanced writing assistant with tone detection and plagiarism checker.', false, true],
-        ['Udemy Subscription', 'educational', 799, 2499, 'https://images.unsplash.com/photo-1501504905252-473c47e087f8?w=400&h=400&fit=crop', 'hot', 'Access 200,000+ online courses on development, business, design, and more.', true, false],
-        ['Office 365 Pro Plus', 'software', 499, 650, 'https://images.unsplash.com/photo-1633419461186-7d40a38105ec?w=400&h=400&fit=crop', 'sale', 'Microsoft Office 365 with Word, Excel, PowerPoint, 1TB OneDrive.', true, true],
-        ['Perplexity AI Pro', 'ai-tools', 199, 500, 'https://images.unsplash.com/photo-1620712943543-bcc4688e7485?w=400&h=400&fit=crop', 'new', 'AI-powered search engine with unlimited Pro searches and GPT-4 access.', true, false],
-        ['NordVPN Premium', 'vpn', 299, 800, 'https://images.unsplash.com/photo-1563013544-824ae1b704d3?w=400&h=400&fit=crop', 'sale', 'Fast, secure VPN with 5000+ servers and no-logs policy.', false, true],
-        ['Adobe Creative Cloud', 'graphics-tools', 999, 2500, 'https://images.unsplash.com/photo-1626785774573-4b799315345d?w=400&h=400&fit=crop', 'hot', 'Full Adobe suite — Photoshop, Illustrator, Premiere Pro, and 20+ apps.', false, true],
-        ['Spotify Premium', 'streaming', 120, 250, 'https://images.unsplash.com/photo-1614680376593-902f74cf0d41?w=400&h=400&fit=crop', 'sale', 'Ad-free music streaming, offline downloads, high-quality audio.', false, false],
-        ['Netflix Premium', 'streaming', 250, 500, 'https://images.unsplash.com/photo-1574375927938-d5a98e8d7e28?w=400&h=400&fit=crop', 'hot', 'Stream movies, TV shows in 4K Ultra HD on multiple screens.', false, false],
-        ['Coursera Plus', 'educational', 599, 1500, 'https://images.unsplash.com/photo-1434030216411-0b793f4b4173?w=400&h=400&fit=crop', 'new', 'Unlimited access to 7,000+ courses from top universities.', false, false],
-        ['Hix AI Writer', 'ai-tools', 350, 800, 'https://images.unsplash.com/photo-1655720828018-edd2daec9349?w=400&h=400&fit=crop', 'new', 'AI writing assistant with 120+ tools and browser extension.', false, false],
-        ['Windows 11 Pro Key', 'software', 899, 1500, 'https://images.unsplash.com/photo-1624571395728-f1df77ce38d0?w=400&h=400&fit=crop', null, 'Genuine Windows 11 Professional license key.', false, false],
-        ['YouTube Premium', 'streaming', 99, 200, 'https://images.unsplash.com/photo-1611162616475-46b635cb6868?w=400&h=400&fit=crop', 'sale', 'Ad-free YouTube, background play, YouTube Music.', false, false],
-        ['Envato Elements', 'graphics-resources', 399, 900, 'https://images.unsplash.com/photo-1558655146-9f40138edfeb?w=400&h=400&fit=crop', 'hot', 'Unlimited downloads of templates, graphics, fonts, stock photos.', false, false],
-        ['Semrush Pro', 'marketing', 799, 2000, 'https://images.unsplash.com/photo-1460925895917-afdab827c52f?w=400&h=400&fit=crop', null, 'All-in-one SEO and marketing toolkit.', false, false],
-        ['Xbox Game Pass Ultimate', 'gaming', 450, 900, 'https://images.unsplash.com/photo-1612287230202-1ff1d85d1bdf?w=400&h=400&fit=crop', 'hot', 'Access hundreds of Xbox and PC games, EA Play, cloud gaming.', false, false],
-        ['Skillshare Premium', 'educational', 299, 700, 'https://images.unsplash.com/photo-1513258496099-48168024aec0?w=400&h=400&fit=crop', 'sale', 'Unlimited access to creative and business classes.', false, false],
-        ['ExpressVPN Premium', 'vpn', 350, 900, 'https://images.unsplash.com/photo-1510511459019-5dda7724fd87?w=400&h=400&fit=crop', null, 'Ultra-fast VPN with servers in 94 countries.', false, false],
-        ['Google Play Gift Card', 'gift-cards', 550, null, 'https://images.unsplash.com/photo-1607252650355-f7fd0460ccdb?w=400&h=400&fit=crop', null, 'Google Play gift card for apps, games, movies.', false, false],
-        ['Elementor Pro', 'web-elements', 499, 1200, 'https://images.unsplash.com/photo-1467232004584-a241de8bcf5d?w=400&h=400&fit=crop', 'sale', 'Premium WordPress page builder with 90+ widgets.', false, false]
-      ];
-
-      for (const p of defaultProducts) {
-        await client.query(
-          'INSERT INTO products (name, category, price, original_price, image, badge, description, featured, best_seller) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)',
-          p
-        );
-      }
-      console.log('✅ Seeded 22 default products');
-    }
+    // The old Unsplash-photo demo products were removed: the catalogue now comes
+    // from the logo and reseller seeds below, which use PNG logos.
 
     // Check admin user
     const adminCount = await client.query('SELECT COUNT(*) FROM admin_users');
@@ -319,6 +297,16 @@ async function initDB() {
       const added = await require('./lib/logo-products').seedLogoProducts(client);
       await client.query("INSERT INTO settings (key, value) VALUES ('logoProductsSeeded', '1')");
       console.log(`✅ Added ${added} logo sample products`);
+    }
+
+    // One-time: the catalogue imported from reseller.pixelsub.shop.
+    const resellerSeeded = await client.query("SELECT value FROM settings WHERE key = 'resellerProductsSeeded'");
+    if (resellerSeeded.rows.length === 0) {
+      const { insertProducts } = require('./lib/logo-products');
+      const { RESELLER_PRODUCTS } = require('./lib/reseller-products');
+      const added = await insertProducts(client, RESELLER_PRODUCTS);
+      await client.query("INSERT INTO settings (key, value) VALUES ('resellerProductsSeeded', '1')");
+      console.log(`✅ Added ${added} reseller catalogue products`);
     }
 
     console.log('✅ Database initialized successfully');

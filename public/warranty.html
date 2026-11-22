@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Warranty — PixelSub</title>
+  <meta name="description" content="আমাদের প্রোডাক্টে পুরো প্ল্যান মেয়াদে ওয়ারেন্টি দেওয়া হয়।">
+  <link rel="icon" type="image/png" href="favicon.png?v=3">
+  <link rel="apple-touch-icon" href="favicon.png?v=3">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="theme.css">
+</head>
+<body>
+  <header class="header" id="header">
+    <div class="container header-inner">
+      <div class="header-left">
+        <a href="index.html" class="logo">
+          <div class="logo-icon logo-icon-image"><img src="logo.png" alt="PixelSub"></div>
+          <span>PixelSub</span>
+        </a>
+      </div>
+      <div class="header-actions">
+        <a href="index.html" class="login-btn"><i class="fas fa-arrow-left"></i> Back to Shop</a>
+      </div>
+    </div>
+  </header>
+
+  <section class="checkout-page">
+    <div class="container info-wrap">
+      <nav class="info-nav" aria-label="Information pages">
+          <a href="refund.html">Refund Policy</a>
+          <a href="privacy.html">Privacy Policy</a>
+          <a href="warranty.html" class="active">Warranty</a>
+          <a href="terms.html">Terms &amp; Conditions</a>
+          <a href="about.html">About Us</a>
+      </nav>
+      <article class="info-card">
+        <h1>Warranty</h1>
+        <p class="info-lead">আমাদের প্রোডাক্টে পুরো প্ল্যান মেয়াদে ওয়ারেন্টি দেওয়া হয়।</p>
+        <h2>What the Warranty Covers</h2>
+<ul>
+  <li>প্ল্যানের মেয়াদের মধ্যে অ্যাকাউন্ট কাজ করা বন্ধ হয়ে গেলে বা লগইন সমস্যা হলে।</li>
+  <li>সাবস্ক্রিপশন সময়ের আগে শেষ হয়ে গেলে।</li>
+  <li>সমস্যা সমাধান না হলে বিকল্প অ্যাকাউন্ট বা রিফান্ড।</li>
+</ul>
+<h2>Warranty Conditions</h2>
+<ul>
+  <li>অ্যাকাউন্টের ইমেইল, পাসওয়ার্ড বা সেটিংস পরিবর্তন করা যাবে না।</li>
+  <li>শেয়ার্ড অ্যাকাউন্টে দেওয়া প্রোফাইল ছাড়া অন্য প্রোফাইল ব্যবহার করা যাবে না।</li>
+  <li>অর্ডার নম্বর দিয়ে আমাদের জানাতে হবে।</li>
+  <li>ওয়ারেন্টি শুধু কেনা প্ল্যানের মেয়াদ পর্যন্ত প্রযোজ্য।</li>
+</ul>
+<h2>Getting Support</h2>
+<p>সমস্যা হলে অর্ডার নম্বরসহ হোয়াটসঅ্যাপে মেসেজ করুন। আমরা যত দ্রুত সম্ভব সমাধান দেওয়ার চেষ্টা করব।</p>
+      </article>
+    </div>
+  </section>
+
+  <script>
+    // Same logo/name as the shop, taken from admin settings.
+    fetch('/api/settings').then(r => r.ok ? r.json() : null).then(s => {
+      if (!s) return;
+      document.querySelectorAll('.logo').forEach(logo => {
+        const icon = logo.querySelector('.logo-icon'), text = logo.querySelector('span');
+        if (s.logoUrl && icon) {
+          const img = document.createElement('img'); img.src = s.logoUrl; img.alt = s.siteName || 'PixelSub';
+          icon.replaceChildren(img); icon.classList.add('logo-icon-image');
+        }
+        if (text && s.siteName) text.textContent = s.siteName;
+      });
+    }).catch(() => {});
+  </script>
+</body>
+</html>
