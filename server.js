@@ -202,6 +202,24 @@ async function initDB() {
       -- the transaction id when verifying an order.
       ALTER TABLE orders ADD COLUMN IF NOT EXISTS sender_number VARCHAR(50) DEFAULT '';
 
+      -- How a product is delivered once paid:
+      --   shared   -> an admin delivers it by hand from the admin panel
+      --   personal -> delivered automatically through the Telegram bot API
+      -- bot_product_key is what the bot expects to identify the product.
+      ALTER TABLE products ADD COLUMN IF NOT EXISTS delivery_type VARCHAR(20) DEFAULT 'shared';
+      ALTER TABLE products ADD COLUMN IF NOT EXISTS bot_product_key VARCHAR(255) DEFAULT '';
+
+      -- Online payment (EPS) and delivery tracking. Old manual-payment columns
+      -- (transaction_id, sender_number) stay so historic orders keep their data.
+      ALTER TABLE orders ADD COLUMN IF NOT EXISTS payment_status VARCHAR(20) DEFAULT 'unpaid';
+      ALTER TABLE orders ADD COLUMN IF NOT EXISTS merchant_txn_id VARCHAR(100);
+      ALTER TABLE orders ADD COLUMN IF NOT EXISTS eps_txn_id VARCHAR(100);
+      ALTER TABLE orders ADD COLUMN IF NOT EXISTS access_token VARCHAR(100);
+      ALTER TABLE orders ADD COLUMN IF NOT EXISTS delivery JSONB DEFAULT '[]'::jsonb;
+      ALTER TABLE orders ADD COLUMN IF NOT EXISTS paid_at TIMESTAMP;
+      -- Orders placed before EPS were confirmed by hand; do not show them as unpaid.
+      UPDATE orders SET payment_status = 'paid' WHERE payment_status IS NULL OR (payment_status = 'unpaid' AND merchant_txn_id IS NULL);
+
       -- Homepage carousel slides, editable from the admin panel.
       CREATE TABLE IF NOT EXISTS banners (
         id SERIAL PRIMARY KEY,
@@ -292,6 +310,15 @@ async function initDB() {
         await client.query('INSERT INTO settings (key, value) VALUES ($1, $2)', [key, value]);
       }
       console.log('✅ Created default settings');
+    }
+
+    // One-time: add the logo-based sample products. The flag stops it re-adding
+    // products an admin later deletes.
+    const seeded = await client.query("SELECT value FROM settings WHERE key = 'logoProductsSeeded'");
+    if (seeded.rows.length === 0) {
+      const added = await require('./lib/logo-products').seedLogoProducts(client);
+      await client.query("INSERT INTO settings (key, value) VALUES ('logoProductsSeeded', '1')");
+      console.log(`✅ Added ${added} logo sample products`);
     }
 
     console.log('✅ Database initialized successfully');
@@ -402,8 +429,14 @@ app.get('/api/auth-check', (req, res) => {
 });
 
 // ===== Row mappers =====
-function mapProduct(row) {
+const DELIVERY_TYPES = ['shared', 'personal'];
+
+function mapProduct(row, req) {
+  const isAdmin = !!(req && req.session && req.session.isAdmin);
   return {
+    deliveryType: row.delivery_type === 'personal' ? 'personal' : 'shared',
+    // The bot's own product identifier is only useful to the admin.
+    ...(isAdmin ? { botProductKey: row.bot_product_key || '' } : {}),
     id: row.id, name: row.name, category: row.category,
     price: parseFloat(row.price),
     originalPrice: row.original_price ? parseFloat(row.original_price) : null,
@@ -439,7 +472,7 @@ app.get('/api/products', async (req, res) => {
     const result = await pool.query(
       'SELECT * FROM products ORDER BY show_first DESC, in_stock DESC, id ASC'
     );
-    res.json(result.rows.map(mapProduct));
+    res.json(result.rows.map(r => mapProduct(r, req)));
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
@@ -469,7 +502,7 @@ app.get('/api/products/:id', async (req, res) => {
     ]);
 
     res.json({
-      ...mapProduct(result.rows[0]),
+      ...mapProduct(result.rows[0], req),
       plans: plans.rows.map(mapPlan),
       faqs: faqs.rows.map(r => ({ id: r.id, question: r.question, answer: r.answer })),
       reviews: reviews.rows.map(r => ({
@@ -481,25 +514,25 @@ app.get('/api/products/:id', async (req, res) => {
 
 app.post('/api/products', requireAuth, async (req, res) => {
   try {
-    const { name, category, price, originalPrice, image, badge, description, featured, bestSeller, showFirst, inStock } = req.body;
+    const { name, category, price, originalPrice, image, badge, description, featured, bestSeller, showFirst, inStock, deliveryType, botProductKey } = req.body;
     const result = await pool.query(
-      'INSERT INTO products (name, category, price, original_price, image, badge, description, featured, best_seller, show_first, in_stock) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING *',
-      [name || 'Untitled', category || 'software', price || 0, originalPrice || null, image || '', badge || null, description || '', featured || false, bestSeller || false, showFirst || false, inStock !== false]
+      'INSERT INTO products (name, category, price, original_price, image, badge, description, featured, best_seller, show_first, in_stock, delivery_type, bot_product_key) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING *',
+      [name || 'Untitled', category || 'software', price || 0, originalPrice || null, image || '', badge || null, description || '', featured || false, bestSeller || false, showFirst || false, inStock !== false, DELIVERY_TYPES.includes(deliveryType) ? deliveryType : 'shared', String(botProductKey || '').trim().slice(0, 255)]
     );
     const row = result.rows[0];
-    res.json(mapProduct(row));
+    res.json(mapProduct(row, req));
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
 app.put('/api/products/:id', requireAuth, async (req, res) => {
   try {
-    const { name, category, price, originalPrice, image, badge, description, featured, bestSeller, showFirst, inStock } = req.body;
+    const { name, category, price, originalPrice, image, badge, description, featured, bestSeller, showFirst, inStock, deliveryType, botProductKey } = req.body;
     const result = await pool.query(
-      'UPDATE products SET name=$1, category=$2, price=$3, original_price=$4, image=$5, badge=$6, description=$7, featured=$8, best_seller=$9, show_first=$10, in_stock=$11 WHERE id=$12 RETURNING *',
-      [name, category, parseFloat(price) || 0, originalPrice ? parseFloat(originalPrice) : null, image, badge || null, description, featured || false, bestSeller || false, showFirst || false, inStock !== false, req.params.id]
+      'UPDATE products SET name=$1, category=$2, price=$3, original_price=$4, image=$5, badge=$6, description=$7, featured=$8, best_seller=$9, show_first=$10, in_stock=$11, delivery_type=$12, bot_product_key=$13 WHERE id=$14 RETURNING *',
+      [name, category, parseFloat(price) || 0, originalPrice ? parseFloat(originalPrice) : null, image, badge || null, description, featured || false, bestSeller || false, showFirst || false, inStock !== false, DELIVERY_TYPES.includes(deliveryType) ? deliveryType : 'shared', String(botProductKey || '').trim().slice(0, 255), req.params.id]
     );
     if (result.rows.length === 0) return res.status(404).json({ error: 'Not found' });
-    res.json(mapProduct(result.rows[0]));
+    res.json(mapProduct(result.rows[0], req));
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
@@ -715,7 +748,8 @@ app.get('/api/settings', async (req, res) => {
   try {
     const result = await pool.query('SELECT * FROM settings');
     const settings = {};
-    result.rows.forEach(row => settings[row.key] = row.value);
+    // bot* keys hold the delivery bot's URL and secret key — never public.
+    result.rows.forEach(row => { if (!row.key.startsWith('bot')) settings[row.key] = row.value; });
     res.json(settings);
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
@@ -723,6 +757,8 @@ app.get('/api/settings', async (req, res) => {
 app.post('/api/settings', requireAuth, async (req, res) => {
   try {
     for (const [key, value] of Object.entries(req.body)) {
+      // Bot credentials are managed only through /api/integration.
+      if (key.startsWith('bot')) continue;
       await pool.query(
         'INSERT INTO settings (key, value) VALUES ($1, $2) ON CONFLICT (key) DO UPDATE SET value = $2',
         [key, value]
@@ -730,7 +766,7 @@ app.post('/api/settings', requireAuth, async (req, res) => {
     }
     const result = await pool.query('SELECT * FROM settings');
     const settings = {};
-    result.rows.forEach(row => settings[row.key] = row.value);
+    result.rows.forEach(row => { if (!row.key.startsWith('bot')) settings[row.key] = row.value; });
     res.json(settings);
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
@@ -751,18 +787,52 @@ app.post('/api/change-password', requireAuth, async (req, res) => {
 });
 
 // ===== ORDERS API =====
-const ALLOWED_PAYMENT_METHODS = ['bkash', 'nagad', 'rocket'];
+// Payment is online only, through EPS. Orders are created unpaid, the customer
+// is sent to EPS, and the order is confirmed only after the server has asked EPS
+// whether the payment really succeeded. Then:
+//   * "personal" products are delivered automatically through the Telegram bot API
+//   * "shared" products wait for an admin to deliver them from the admin panel
+const eps = require('./lib/eps');
+const bot = require('./lib/bot');
+
+const statusLimiter = rateLimit({
+  windowMs: 10 * 60 * 1000,
+  max: 200,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many requests. Please wait a moment.' }
+});
+
+function siteBaseUrl(req) {
+  return (process.env.SITE_URL || `${req.protocol}://${req.get('host')}`).replace(/\/+$/, '');
+}
+
+function asArray(value) {
+  if (Array.isArray(value)) return value;
+  if (typeof value === 'string') { try { const v = JSON.parse(value); return Array.isArray(v) ? v : []; } catch (e) { return []; } }
+  return [];
+}
+
+async function getBotConfig() {
+  const r = await pool.query("SELECT key, value FROM settings WHERE key IN ('botApiUrl','botApiKey','botBodyTemplate')");
+  const m = Object.fromEntries(r.rows.map(x => [x.key, x.value]));
+  return { url: String(m.botApiUrl || '').trim(), key: String(m.botApiKey || '').trim(), template: m.botBodyTemplate || '' };
+}
+
+function tokenMatches(expected, given) {
+  const a = Buffer.from(String(expected || ''));
+  const b = Buffer.from(String(given || ''));
+  return a.length > 0 && a.length === b.length && crypto.timingSafeEqual(a, b);
+}
 
 app.post('/api/orders', orderLimiter, async (req, res) => {
   try {
-    const { customerName, customerEmail, customerPhone, note, paymentMethod, transactionId, senderNumber, items } = req.body;
+    const { customerName, customerEmail, customerPhone, note, items } = req.body;
 
     // --- Validate customer details ---
     const name = String(customerName || '').trim();
     const email = String(customerEmail || '').trim();
     const phone = String(customerPhone || '').trim();
-    const trxId = String(transactionId || '').trim();
-    const sender = String(senderNumber || '').trim();
 
     if (!name || !email || !phone) {
       return res.status(400).json({ error: 'Name, email and phone are required.' });
@@ -770,25 +840,17 @@ app.post('/api/orders', orderLimiter, async (req, res) => {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       return res.status(400).json({ error: 'Please enter a valid email address.' });
     }
-    if (!trxId) {
-      return res.status(400).json({ error: 'Transaction ID is required.' });
-    }
-    // Both are needed to verify a payment: the id identifies the transaction,
-    // the number identifies who sent it.
-    if (!sender) {
-      return res.status(400).json({ error: 'The number you paid from is required.' });
-    }
-    if (sender.replace(/[^0-9]/g, '').length < 11) {
-      return res.status(400).json({ error: 'Please enter a valid 11-digit payment number.' });
-    }
-    if (!ALLOWED_PAYMENT_METHODS.includes(paymentMethod)) {
-      return res.status(400).json({ error: 'Invalid payment method.' });
+    if (phone.replace(/[^0-9]/g, '').length < 10) {
+      return res.status(400).json({ error: 'Please enter a valid phone number.' });
     }
     if (!Array.isArray(items) || items.length === 0) {
       return res.status(400).json({ error: 'Your cart is empty.' });
     }
     if (items.length > 50) {
       return res.status(400).json({ error: 'Too many items in one order.' });
+    }
+    if (!eps.isConfigured()) {
+      return res.status(503).json({ error: 'Online payment is not available right now. Please contact support.' });
     }
 
     // --- Price the order from the database, ignoring any client-sent price ---
@@ -798,7 +860,7 @@ app.post('/api/orders', orderLimiter, async (req, res) => {
     }
 
     const lookup = await pool.query(
-      'SELECT id, name, price, in_stock FROM products WHERE id = ANY($1::int[]) AND active = true',
+      'SELECT id, name, price, in_stock, delivery_type, bot_product_key FROM products WHERE id = ANY($1::int[]) AND active = true',
       [ids]
     );
     const priceMap = new Map(lookup.rows.map(r => [r.id, r]));
@@ -846,12 +908,6 @@ app.post('/api/orders', orderLimiter, async (req, res) => {
         }
         unitPrice = parseFloat(plan.price);
         planLabel = [plan.validity, plan.package_type].filter(Boolean).join(' — ') || null;
-      } else if (PLAN_MULTIPLIERS[item.plan] || TYPE_MULTIPLIERS[item.type]) {
-        // Legacy cart still in a browser's localStorage from before per-plan pricing.
-        const plan = PLAN_MULTIPLIERS[item.plan] ? item.plan : '1-month';
-        const type = TYPE_MULTIPLIERS[item.type] ? item.type : 'shared';
-        unitPrice = priceFor(product.price, plan, type);
-        planLabel = `${plan} / ${type}`;
       } else {
         // Product has no plans configured — use its own price.
         unitPrice = parseFloat(product.price);
@@ -862,41 +918,247 @@ app.post('/api/orders', orderLimiter, async (req, res) => {
         productId, name: product.name, qty,
         planId: Number.isInteger(planId) ? planId : null,
         plan: planLabel,
-        price: unitPrice, lineTotal: unitPrice * qty
+        price: unitPrice, lineTotal: unitPrice * qty,
+        // Snapshot at order time so later edits to the product cannot change how
+        // an already-paid order gets delivered.
+        deliveryType: product.delivery_type === 'personal' ? 'personal' : 'shared',
+        botProductKey: product.bot_product_key || ''
       });
     }
 
-    const result = await pool.query(
-      'INSERT INTO orders (customer_name, customer_email, customer_phone, note, payment_method, transaction_id, sender_number, items, total) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *',
+    if (!(total > 0)) {
+      return res.status(400).json({ error: 'Order total must be greater than zero.' });
+    }
+
+    const delivery = pricedItems.map((it, index) => ({
+      index, type: it.deliveryType, status: 'pending', text: '', error: ''
+    }));
+    const merchantTxnId = `PX${crypto.randomBytes(8).toString('hex').toUpperCase()}`;
+    const accessToken = crypto.randomBytes(24).toString('base64url');
+
+    const inserted = await pool.query(
+      `INSERT INTO orders (customer_name, customer_email, customer_phone, note, payment_method,
+         items, total, status, payment_status, merchant_txn_id, access_token, delivery)
+       VALUES ($1,$2,$3,$4,'eps',$5,$6,'pending','unpaid',$7,$8,$9) RETURNING id`,
       [
         name.slice(0, 255), email.slice(0, 255), phone.slice(0, 50),
-        String(note || '').slice(0, 1000), paymentMethod, trxId.slice(0, 255),
-        sender.slice(0, 50), JSON.stringify(pricedItems), total
+        String(note || '').slice(0, 1000), JSON.stringify(pricedItems), total,
+        merchantTxnId, accessToken, JSON.stringify(delivery)
       ]
     );
+    const orderId = inserted.rows[0].id;
 
-    // Fire server-side Purchase event to Meta Conversions API
-    sendMetaPurchaseEvent({
-      orderId: result.rows[0].id,
-      total,
-      email,
-      phone,
-      name,
-      userAgent: req.headers['user-agent'] || '',
-      ip: req.ip || req.headers['x-forwarded-for'] || ''
-    });
-
-    res.json(result.rows[0]);
+    // --- Hand the customer over to EPS ---
+    const base = siteBaseUrl(req);
+    const back = result => `${base}/payment/eps/${result}?order=${orderId}&t=${encodeURIComponent(accessToken)}`;
+    try {
+      const payment = await eps.initializePayment({
+        merchantTransactionId: merchantTxnId,
+        orderId,
+        amount: total,
+        customer: { name, email, phone },
+        productName: pricedItems.map(i => i.name).join(', '),
+        itemCount: pricedItems.length,
+        urls: { success: back('success'), fail: back('fail'), cancel: back('cancel') },
+        ip: req.ip
+      });
+      if (payment.epsTransactionId) {
+        await pool.query('UPDATE orders SET eps_txn_id = $1 WHERE id = $2', [payment.epsTransactionId, orderId]);
+      }
+      res.json({ orderId, token: accessToken, redirectUrl: payment.redirectUrl });
+    } catch (e) {
+      console.error('EPS initialize failed:', e.message);
+      await pool.query("UPDATE orders SET payment_status = 'failed', status = 'cancelled' WHERE id = $1", [orderId]);
+      res.status(502).json({ error: 'Could not start the payment. Please try again in a moment.' });
+    }
   } catch (e) {
     console.error('Order creation failed:', e.message);
     res.status(500).json({ error: 'Could not place order. Please try again.' });
   }
 });
 
+// Confirms with EPS whether an order was paid and, the first time it is seen as
+// paid, kicks off delivery. Safe to call repeatedly and from several places
+// (return URL, status polling): the UPDATE ... WHERE payment_status = 'unpaid'
+// lets exactly one caller claim the payment.
+async function settleOrderPayment(orderId, req) {
+  const found = await pool.query('SELECT * FROM orders WHERE id = $1', [orderId]);
+  const order = found.rows[0];
+  if (!order || !order.merchant_txn_id || order.payment_status !== 'unpaid') return order;
+
+  let check;
+  try {
+    check = await eps.checkPayment(order.merchant_txn_id);
+  } catch (e) {
+    console.error(`EPS status check failed for order ${orderId}:`, e.message);
+    return order;
+  }
+  if (!check.paid) return order;
+
+  // Amounts are fixed server-side when the payment is initialised, but verify
+  // anyway whenever EPS tells us what it charged.
+  if (Number.isFinite(check.amount) && Math.abs(check.amount - Number(order.total)) > 0.01) {
+    console.error(`EPS amount mismatch on order ${orderId}: paid ${check.amount}, expected ${order.total}`);
+    await pool.query("UPDATE orders SET payment_status = 'mismatch' WHERE id = $1 AND payment_status = 'unpaid'", [orderId]);
+    return (await pool.query('SELECT * FROM orders WHERE id = $1', [orderId])).rows[0];
+  }
+
+  const claimed = await pool.query(
+    `UPDATE orders SET payment_status = 'paid', paid_at = NOW(),
+       eps_txn_id = COALESCE($2, eps_txn_id),
+       status = CASE WHEN status IN ('pending','cancelled') THEN 'confirmed' ELSE status END
+     WHERE id = $1 AND payment_status = 'unpaid' RETURNING *`,
+    [orderId, check.epsTransactionId]
+  );
+
+  if (claimed.rows.length > 0) {
+    const paid = claimed.rows[0];
+    sendMetaPurchaseEvent({
+      orderId, total: paid.total, email: paid.customer_email, phone: paid.customer_phone,
+      name: paid.customer_name,
+      userAgent: (req && req.headers['user-agent']) || '',
+      ip: (req && req.ip) || ''
+    });
+    // Not awaited: the bot can be slow and the customer's page polls for the result.
+    fulfillOrder(orderId).catch(err => console.error(`Fulfil order ${orderId} failed:`, err.message));
+    return paid;
+  }
+  return (await pool.query('SELECT * FROM orders WHERE id = $1', [orderId])).rows[0];
+}
+
+function blankDelivery(items, delivery) {
+  while (delivery.length < items.length) {
+    delivery.push({ index: delivery.length, type: items[delivery.length].deliveryType || 'shared', status: 'pending', text: '', error: '' });
+  }
+  return delivery;
+}
+
+// Delivers every personal item that has not been delivered yet via the bot.
+// Shared items are left for an admin. Failures are recorded per item so the
+// admin can see why and retry.
+const fulfilling = new Set();
+
+async function fulfillOrder(orderId) {
+  if (fulfilling.has(orderId)) return;
+  fulfilling.add(orderId);
+  try {
+    const found = await pool.query('SELECT * FROM orders WHERE id = $1', [orderId]);
+    const order = found.rows[0];
+    if (!order || order.payment_status !== 'paid') return;
+
+    const items = asArray(order.items);
+    const delivery = blankDelivery(items, asArray(order.delivery));
+
+    const todo = items.map((it, i) => i).filter(i => items[i].deliveryType === 'personal' && delivery[i].status !== 'delivered');
+    if (todo.length > 0) {
+      const cfg = await getBotConfig();
+      for (const i of todo) {
+        const it = items[i];
+        try {
+          const text = await bot.deliver(cfg, {
+            orderId, itemIndex: i, productId: it.productId, productName: it.name,
+            productKey: it.botProductKey, plan: it.plan, quantity: it.qty, amount: it.lineTotal,
+            customer: { name: order.customer_name, email: order.customer_email, phone: order.customer_phone }
+          });
+          delivery[i] = { ...delivery[i], status: 'delivered', text, error: '', by: 'bot', at: new Date().toISOString() };
+        } catch (e) {
+          console.error(`Bot delivery failed for order ${orderId} item ${i}:`, e.message);
+          delivery[i] = { ...delivery[i], status: 'failed', error: e.message.slice(0, 500) };
+        }
+        await pool.query('UPDATE orders SET delivery = $1 WHERE id = $2', [JSON.stringify(delivery), orderId]);
+      }
+    }
+    await syncOrderStatus(orderId);
+  } finally {
+    fulfilling.delete(orderId);
+  }
+}
+
+// A paid order is "delivered" once every line is delivered, otherwise "confirmed".
+async function syncOrderStatus(orderId) {
+  const found = await pool.query('SELECT payment_status, status, delivery, items FROM orders WHERE id = $1', [orderId]);
+  const o = found.rows[0];
+  if (!o || o.payment_status !== 'paid' || o.status === 'cancelled') return;
+  const delivery = asArray(o.delivery);
+  const count = asArray(o.items).length;
+  const all = count > 0 && delivery.length >= count && delivery.slice(0, count).every(d => d.status === 'delivered');
+  const next = all ? 'delivered' : 'confirmed';
+  if (next !== o.status) await pool.query('UPDATE orders SET status = $1 WHERE id = $2', [next, orderId]);
+}
+
+// The customer lands here after paying (or not) on EPS. We ignore whatever EPS put
+// in the query string and ask EPS directly.
+app.get('/payment/eps/:result(success|fail|cancel)', async (req, res) => {
+  const orderId = parseInt(req.query.order, 10);
+  const token = String(req.query.t || '');
+  if (!HAS_DB || !Number.isInteger(orderId)) return res.redirect('/');
+
+  try {
+    const found = await pool.query('SELECT access_token FROM orders WHERE id = $1', [orderId]);
+    if (found.rows.length === 0 || !tokenMatches(found.rows[0].access_token, token)) return res.redirect('/');
+
+    const order = await settleOrderPayment(orderId, req);
+    if (order && order.payment_status === 'unpaid' && req.params.result !== 'success') {
+      await pool.query(
+        "UPDATE orders SET payment_status = 'failed', status = 'cancelled' WHERE id = $1 AND payment_status = 'unpaid'",
+        [orderId]
+      );
+    }
+  } catch (e) {
+    console.error('EPS return handling failed:', e.message);
+  }
+  res.redirect(`/order-status.html?id=${orderId}&t=${encodeURIComponent(token)}`);
+});
+
+// What the customer may see about their own order. The access token (given at
+// checkout and in the return URL) stands in for a login: there are no accounts.
+app.get('/api/order-status/:id', statusLimiter, async (req, res) => {
+  try {
+    const id = parseInt(req.params.id, 10);
+    if (!Number.isInteger(id)) return res.status(400).json({ error: 'Invalid order' });
+
+    const found = await pool.query('SELECT * FROM orders WHERE id = $1', [id]);
+    let order = found.rows[0];
+    if (!order || !tokenMatches(order.access_token, req.query.t)) {
+      return res.status(404).json({ error: 'Order not found' });
+    }
+
+    // If the customer closed the tab before returning from EPS, catch the payment
+    // up here. Only for recent unpaid orders so old ones don't hit EPS forever.
+    if (order.payment_status === 'unpaid' && Date.now() - new Date(order.created_at).getTime() < 3 * 60 * 60 * 1000) {
+      order = (await settleOrderPayment(id, req)) || order;
+    }
+
+    const items = asArray(order.items);
+    const delivery = asArray(order.delivery);
+    res.json({
+      id: order.id,
+      status: order.status,
+      paymentStatus: order.payment_status,
+      total: parseFloat(order.total),
+      createdAt: order.created_at,
+      items: items.map((it, i) => {
+        const d = delivery[i] || {};
+        return {
+          name: it.name, plan: it.plan, qty: it.qty,
+          type: it.deliveryType || 'shared',
+          delivered: d.status === 'delivered',
+          // Account details are only revealed on a paid order.
+          delivery: order.payment_status === 'paid' && d.status === 'delivered' ? (d.text || '') : ''
+        };
+      })
+    });
+  } catch (e) {
+    console.error('Order status failed:', e.message);
+    res.status(500).json({ error: 'Could not load order.' });
+  }
+});
+
 app.get('/api/orders', requireAuth, async (req, res) => {
   try {
     const result = await pool.query('SELECT * FROM orders ORDER BY created_at DESC');
-    res.json(result.rows);
+    // The access token is the customer's key to their delivery details.
+    res.json(result.rows.map(({ access_token, ...rest }) => rest));
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
@@ -911,6 +1173,92 @@ app.put('/api/orders/:id/status', requireAuth, async (req, res) => {
     await pool.query('UPDATE orders SET status = $1 WHERE id = $2', [status, req.params.id]);
     res.json({ success: true });
   } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+// Admin delivers a shared product: the text (e.g. login details) is shown to the
+// customer on their order page and the line is marked delivered.
+app.put('/api/orders/:id/items/:index/delivery', requireAuth, async (req, res) => {
+  try {
+    const id = parseInt(req.params.id, 10);
+    const index = parseInt(req.params.index, 10);
+    const text = String(req.body.text || '').trim().slice(0, 5000);
+    if (!Number.isInteger(id) || !Number.isInteger(index)) return res.status(400).json({ error: 'Invalid request.' });
+    if (!text) return res.status(400).json({ error: 'Enter the delivery details to send to the customer.' });
+
+    const found = await pool.query('SELECT * FROM orders WHERE id = $1', [id]);
+    const order = found.rows[0];
+    if (!order) return res.status(404).json({ error: 'Order not found.' });
+    if (order.payment_status !== 'paid') return res.status(409).json({ error: 'This order has not been paid.' });
+
+    const items = asArray(order.items);
+    if (index < 0 || index >= items.length) return res.status(400).json({ error: 'No such item.' });
+
+    const delivery = blankDelivery(items, asArray(order.delivery));
+    delivery[index] = { ...delivery[index], status: 'delivered', text, error: '', by: 'admin', at: new Date().toISOString() };
+
+    await pool.query('UPDATE orders SET delivery = $1 WHERE id = $2', [JSON.stringify(delivery), id]);
+    await syncOrderStatus(id);
+    const updated = await pool.query('SELECT * FROM orders WHERE id = $1', [id]);
+    const { access_token, ...rest } = updated.rows[0];
+    res.json(rest);
+  } catch (e) {
+    console.error('Manual delivery failed:', e.message);
+    res.status(500).json({ error: 'Could not save delivery.' });
+  }
+});
+
+// Re-runs the bot for personal items that failed or never ran.
+app.post('/api/orders/:id/retry-delivery', requireAuth, async (req, res) => {
+  try {
+    const id = parseInt(req.params.id, 10);
+    if (!Number.isInteger(id)) return res.status(400).json({ error: 'Invalid order.' });
+    await settleOrderPayment(id, req); // in case the payment is still unconfirmed
+    await fulfillOrder(id);
+    const updated = await pool.query('SELECT * FROM orders WHERE id = $1', [id]);
+    if (updated.rows.length === 0) return res.status(404).json({ error: 'Order not found.' });
+    const { access_token, ...rest } = updated.rows[0];
+    res.json(rest);
+  } catch (e) {
+    console.error('Retry delivery failed:', e.message);
+    res.status(500).json({ error: 'Retry failed.' });
+  }
+});
+
+// ===== BOT / PAYMENT INTEGRATION SETTINGS =====
+// Kept apart from /api/settings, which is public.
+app.get('/api/integration', requireAuth, async (req, res) => {
+  try {
+    const cfg = await getBotConfig();
+    res.json({
+      botApiUrl: cfg.url,
+      botApiKeySet: !!cfg.key,
+      botBodyTemplate: cfg.template,
+      eps: { configured: eps.isConfigured(), env: eps.config().env }
+    });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+app.post('/api/integration', requireAuth, async (req, res) => {
+  try {
+    const { botApiUrl, botApiKey, clearBotApiKey, botBodyTemplate } = req.body;
+    const url = String(botApiUrl || '').trim();
+    if (url && !/^https?:\/\//i.test(url)) {
+      return res.status(400).json({ error: 'Bot API URL must start with http:// or https://' });
+    }
+    const template = String(botBodyTemplate || '').trim();
+    if (template) {
+      try { JSON.parse(template); } catch (e) { return res.status(400).json({ error: 'Body template must be valid JSON.' }); }
+    }
+    const upsert = (key, value) => pool.query(
+      'INSERT INTO settings (key, value) VALUES ($1, $2) ON CONFLICT (key) DO UPDATE SET value = $2', [key, value]
+    );
+    await upsert('botApiUrl', url);
+    await upsert('botBodyTemplate', template);
+    // A blank key field means "leave it as it is"; only an explicit clear removes it.
+    if (clearBotApiKey) await upsert('botApiKey', '');
+    else if (String(botApiKey || '').trim()) await upsert('botApiKey', String(botApiKey).trim());
+    res.json({ success: true });
+  } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
 // ===== BANNERS API =====

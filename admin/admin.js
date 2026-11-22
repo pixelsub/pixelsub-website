@@ -19,6 +19,7 @@ document.addEventListener('DOMContentLoaded', () => {
   initSidebar();
   initProductForm();
   initSettingsForm();
+  initIntegrationForm();
   initPasswordForm();
 });
 
@@ -110,7 +111,7 @@ function navigateTo(page, { resetForm = true } = {}) {
   if (page === 'dashboard') loadDashboard();
   if (page === 'products') loadProducts();
   if (page === 'orders') loadOrders();
-  if (page === 'settings') loadSettings();
+  if (page === 'settings') { loadSettings(); loadIntegration(); }
   if (page === 'banners') loadBanners();
   if (page === 'reviews') loadReviewScreenshots();
   if (page === 'add-product' && resetForm) resetProductForm();
@@ -509,7 +510,9 @@ function initProductForm() {
       featured: document.getElementById('pFeatured').checked,
       bestSeller: document.getElementById('pBestSeller').checked,
       showFirst: document.getElementById('pShowFirst').checked,
-      inStock: document.getElementById('pInStock').checked
+      inStock: document.getElementById('pInStock').checked,
+      deliveryType: document.getElementById('pDeliveryType').value,
+      botProductKey: document.getElementById('pBotKey').value.trim()
     };
 
     const plans = collectPlans();
@@ -601,6 +604,8 @@ async function editProduct(id) {
   document.getElementById('pBestSeller').checked = product.bestSeller;
   document.getElementById('pShowFirst').checked = product.showFirst === true;
   document.getElementById('pInStock').checked = product.inStock !== false;
+  document.getElementById('pDeliveryType').value = product.deliveryType === 'personal' ? 'personal' : 'shared';
+  document.getElementById('pBotKey').value = product.botProductKey || '';
 
   document.getElementById('productFormTitle').textContent = 'Edit Product';
   document.getElementById('productFormBtn').innerHTML = '<i class="fas fa-save"></i> Update Product';
@@ -758,9 +763,6 @@ async function loadSettings() {
     document.getElementById('sFacebook').value = settings.facebook || '';
     document.getElementById('sInstagram').value = settings.instagram || '';
     document.getElementById('sYoutube').value = settings.youtube || '';
-    document.getElementById('sBkash').value = settings.bkashNumber || '';
-    document.getElementById('sNagad').value = settings.nagadNumber || '';
-    document.getElementById('sRocket').value = settings.rocketNumber || '';
 
     document.getElementById('sLogoUrl').value = settings.logoUrl || '';
     showLogoPreview(settings.logoUrl || '');
@@ -780,10 +782,7 @@ function initSettingsForm() {
       whatsapp: document.getElementById('sWhatsapp').value,
       facebook: document.getElementById('sFacebook').value,
       instagram: document.getElementById('sInstagram').value,
-      youtube: document.getElementById('sYoutube').value,
-      bkashNumber: document.getElementById('sBkash').value,
-      nagadNumber: document.getElementById('sNagad').value,
-      rocketNumber: document.getElementById('sRocket').value
+      youtube: document.getElementById('sYoutube').value
     };
 
     try {
@@ -884,7 +883,7 @@ function renderOrders() {
       const items = typeof o.items === 'string' ? JSON.parse(o.items) : o.items;
       const itemNames = items ? items.map(i => `${i.name} x${i.qty}`).join(', ') : '';
       const date = new Date(o.created_at).toLocaleDateString('en-GB', { day:'2-digit', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit' });
-      const statusColors = { pending: '#f39c12', confirmed: '#27ae60', delivered: '#3498db', cancelled: '#1560f0' };
+      const statusColors = { pending: '#f39c12', confirmed: '#27ae60', delivered: '#3498db', cancelled: '#c0392b' };
       const statusColor = statusColors[o.status] || '#999';
 
       return `
@@ -897,10 +896,7 @@ function renderOrders() {
           <td style="max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${esc(itemNames)}">${esc(itemNames)}</td>
           <td><strong>৳${parseFloat(o.total || 0).toLocaleString()}</strong></td>
           <td>${esc((o.payment_method || '').toUpperCase())}</td>
-          <td>
-            <code>${esc(o.transaction_id)}</code>
-            ${o.sender_number ? `<br><small style="color:#999;">from ${esc(o.sender_number)}</small>` : ''}
-          </td>
+          <td>${paymentCell(o)}</td>
           <td>
             <select onchange="updateOrderStatus(${o.id}, this.value)" style="padding:4px 8px;border-radius:6px;border:2px solid ${statusColor};color:${statusColor};font-weight:600;font-size:0.8rem;background:#fff;cursor:pointer;">
               <option value="pending" ${o.status==='pending'?'selected':''}>⏳ Pending</option>
@@ -910,7 +906,8 @@ function renderOrders() {
             </select>
           </td>
           <td style="font-size:0.8rem;">${date}</td>
-          <td>
+          <td style="min-width:260px;">
+            ${deliveryCell(o)}
             <button onclick="viewOrderWhatsApp(${o.id})" class="btn-icon" title="WhatsApp">
               <i class="fab fa-whatsapp" style="color:#25D366;"></i>
             </button>
@@ -918,6 +915,131 @@ function renderOrders() {
         </tr>
       `;
   }).join('');
+}
+
+function orderItems(o) {
+  const v = typeof o.items === 'string' ? JSON.parse(o.items) : o.items;
+  return Array.isArray(v) ? v : [];
+}
+
+function orderDelivery(o) {
+  const v = typeof o.delivery === 'string' ? JSON.parse(o.delivery) : o.delivery;
+  return Array.isArray(v) ? v : [];
+}
+
+function paymentCell(o) {
+  const map = {
+    paid: ['#27ae60', 'Paid'], unpaid: ['#f39c12', 'Awaiting payment'],
+    failed: ['#c0392b', 'Failed / cancelled'], mismatch: ['#c0392b', 'Amount mismatch']
+  };
+  const [color, label] = map[o.payment_status] || ['#999', o.payment_status || '—'];
+  const ref = o.eps_txn_id || o.merchant_txn_id || o.transaction_id || '';
+  return `
+    <span style="color:${color};font-weight:600;font-size:0.8rem;">${esc(label)}</span><br>
+    <small style="color:#999;">${esc((o.payment_method || '').toUpperCase())}</small>
+    ${ref ? `<br><code style="font-size:0.7rem;">${esc(ref)}</code>` : ''}
+    ${o.sender_number ? `<br><small style="color:#999;">from ${esc(o.sender_number)}</small>` : ''}`;
+}
+
+// One block per ordered line: delivered text, a retry button for failed bot
+// deliveries, or a box for the admin to deliver a shared product by hand.
+function deliveryCell(o) {
+  if (o.payment_status !== 'paid') return '<small style="color:#999;">Waiting for payment</small><br>';
+  const delivery = orderDelivery(o);
+  return orderItems(o).map((it, i) => {
+    const d = delivery[i] || {};
+    const type = it.deliveryType === 'personal' ? 'Bot' : 'Manual';
+    const head = `<strong>${esc(it.name)}</strong> <span style="font-size:0.7rem;color:#888;">(${type})</span>`;
+    if (d.status === 'delivered') {
+      return `<div style="margin-bottom:8px;">${head} <span style="color:#27ae60;">✓ delivered${d.by ? ' by ' + esc(d.by) : ''}</span>
+        <pre style="white-space:pre-wrap;margin:4px 0 0;font-size:0.75rem;background:#f6f7f9;padding:6px;border-radius:6px;max-height:90px;overflow:auto;">${esc(d.text || '')}</pre></div>`;
+    }
+    if (it.deliveryType === 'personal') {
+      return `<div style="margin-bottom:8px;">${head}
+        <div style="color:#c0392b;font-size:0.75rem;margin:2px 0 4px;">${d.error ? esc(d.error) : 'Waiting for the bot…'}</div>
+        <button class="btn btn-outline btn-sm" onclick="retryDelivery(${o.id})"><i class="fas fa-redo"></i> Retry bot</button></div>`;
+    }
+    return `<div style="margin-bottom:8px;">${head}
+      <textarea id="dlv-${o.id}-${i}" rows="2" placeholder="Login details / key to send to the customer" style="width:100%;margin:4px 0;font-size:0.8rem;"></textarea>
+      <button class="btn btn-primary btn-sm" onclick="deliverItem(${o.id}, ${i})"><i class="fas fa-paper-plane"></i> Mark delivered</button></div>`;
+  }).join('');
+}
+
+async function deliverItem(orderId, index) {
+  const box = document.getElementById(`dlv-${orderId}-${index}`);
+  const text = box ? box.value.trim() : '';
+  if (!text) { showToast('Enter the delivery details first', 'error'); return; }
+  try {
+    const res = await fetch(`/api/orders/${orderId}/items/${index}/delivery`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text })
+    });
+    const data = await res.json();
+    if (!res.ok) { showToast(data.error || 'Could not save', 'error'); return; }
+    const i = allOrders.findIndex(o => o.id === orderId);
+    if (i >= 0) allOrders[i] = data;
+    showToast(`Order #${orderId} item delivered`, 'success');
+    renderOrders();
+  } catch (e) {
+    showToast('Server error', 'error');
+  }
+}
+
+async function retryDelivery(orderId) {
+  try {
+    showToast('Contacting the bot…', 'success');
+    const res = await fetch(`/api/orders/${orderId}/retry-delivery`, { method: 'POST' });
+    const data = await res.json();
+    if (!res.ok) { showToast(data.error || 'Retry failed', 'error'); return; }
+    const i = allOrders.findIndex(o => o.id === orderId);
+    if (i >= 0) allOrders[i] = data;
+    renderOrders();
+  } catch (e) {
+    showToast('Server error', 'error');
+  }
+}
+
+// ===== Payment & bot integration =====
+async function loadIntegration() {
+  try {
+    const res = await fetch('/api/integration');
+    if (!res.ok) return;
+    const data = await res.json();
+    document.getElementById('iBotUrl').value = data.botApiUrl || '';
+    document.getElementById('iBotTemplate').value = data.botBodyTemplate || '';
+    document.getElementById('iBotKey').value = '';
+    document.getElementById('iBotKeyClear').checked = false;
+    document.getElementById('iBotKeyState').textContent = data.botApiKeySet ? '(a key is saved)' : '(none saved)';
+    document.getElementById('epsStatus').innerHTML = data.eps.configured
+      ? `✅ EPS payment gateway is configured — <strong>${esc(data.eps.env)}</strong> mode. Customers pay online; manual bKash/Nagad/Rocket is off.`
+      : '⚠️ EPS is not configured yet. Set EPS_MERCHANT_ID, EPS_STORE_ID, EPS_USERNAME, EPS_PASSWORD and EPS_HASH_KEY in the server environment (.env). Until then checkout is unavailable.';
+  } catch (e) {
+    showToast('Failed to load integration settings', 'error');
+  }
+}
+
+function initIntegrationForm() {
+  document.getElementById('integrationForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try {
+      const res = await fetch('/api/integration', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          botApiUrl: document.getElementById('iBotUrl').value,
+          botApiKey: document.getElementById('iBotKey').value,
+          clearBotApiKey: document.getElementById('iBotKeyClear').checked,
+          botBodyTemplate: document.getElementById('iBotTemplate').value
+        })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) { showToast('Bot settings saved!', 'success'); loadIntegration(); }
+      else showToast(data.error || 'Failed to save', 'error');
+    } catch (err) {
+      showToast('Server error', 'error');
+    }
+  });
 }
 
 async function loadOrders() {

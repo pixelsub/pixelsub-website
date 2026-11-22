@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex">
+  <title>আপনার অর্ডার — PixelSub</title>
+  <link rel="icon" type="image/png" href="favicon.png">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="theme.css">
+
+  <!-- Meta Pixel Code -->
+  <script>
+  !function(f,b,e,v,n,t,s)
+  {if(f.fbq)return;n=f.fbq=function(){n.callMethod?
+  n.callMethod.apply(n,arguments):n.queue.push(arguments)};
+  if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';
+  n.queue=[];t=b.createElement(e);t.async=!0;
+  t.src=v;s=b.getElementsByTagName(e)[0];
+  s.parentNode.insertBefore(t,s)}(window, document,'script',
+  'https://connect.facebook.net/en_US/fbevents.js');
+  fbq('init', '2169090577007704');
+  fbq('track', 'PageView');
+  </script>
+  <!-- End Meta Pixel Code -->
+</head>
+<body>
+
+  <header class="header" id="header">
+    <div class="container header-inner">
+      <div class="header-left">
+        <a href="index.html" class="logo">
+          <div class="logo-icon"><i class="fas fa-bolt"></i></div>
+          <span>PixelSub</span>
+        </a>
+      </div>
+      <div class="header-actions">
+        <a href="index.html" class="login-btn"><i class="fas fa-arrow-left"></i> শপে ফিরে যান</a>
+      </div>
+    </div>
+  </header>
+
+  <section class="checkout-page">
+    <div class="container" style="max-width:760px;">
+      <div id="statusRoot" class="os-card">
+        <div class="os-hero os-wait">
+          <div class="os-icon"><i class="fas fa-spinner fa-spin"></i></div>
+          <h1>পেমেন্ট যাচাই করা হচ্ছে…</h1>
+          <p>একটু অপেক্ষা করুন।</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <script>
+    const params = new URLSearchParams(location.search);
+    const orderId = params.get('id');
+    const token = params.get('t');
+    const root = document.getElementById('statusRoot');
+    let pollTimer = null;
+    let polls = 0;
+
+    function esc(v) {
+      return String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    function hero(kind, icon, title, text) {
+      return `<div class="os-hero os-${kind}"><div class="os-icon"><i class="fas ${icon}"></i></div><h1>${title}</h1><p>${text}</p></div>`;
+    }
+
+    function renderItems(order) {
+      return `<ul class="os-items">${order.items.map(it => {
+        let state;
+        if (it.delivered) {
+          state = `<span class="os-pill os-pill-ok"><i class="fas fa-check"></i> ডেলিভারি হয়েছে</span>`;
+        } else if (it.type === 'personal') {
+          state = `<span class="os-pill os-pill-wait"><i class="fas fa-bolt"></i> প্রস্তুত হচ্ছে — সাধারণত ১ মিনিটের মধ্যে</span>`;
+        } else {
+          state = `<span class="os-pill os-pill-wait"><i class="fas fa-user-clock"></i> আমাদের টিম প্রস্তুত করছে</span>`;
+        }
+        const details = it.delivered && it.delivery
+          ? `<div class="os-delivery"><div class="os-delivery-head"><span>আপনার তথ্য</span><button type="button" class="os-copy" data-copy="${esc(it.delivery)}"><i class="far fa-copy"></i> কপি</button></div><pre>${esc(it.delivery)}</pre></div>`
+          : '';
+        return `<li><div class="os-item-top"><div><strong>${esc(it.name)}</strong>${it.plan ? `<span class="os-meta"> · ${esc(it.plan)}</span>` : ''}<span class="os-meta"> × ${it.qty}</span></div>${state}</div>${details}</li>`;
+      }).join('')}</ul>`;
+    }
+
+    function render(order) {
+      let top;
+      let keepPolling = false;
+
+      if (order.paymentStatus === 'paid') {
+        const done = order.status === 'delivered';
+        top = done
+          ? hero('ok', 'fa-circle-check', 'অর্ডার ডেলিভারি সম্পন্ন', 'সব প্রস্তুত। আপনার তথ্য নিচে দেওয়া আছে — এই পেজটি বুকমার্ক করে রাখুন।')
+          : hero('ok', 'fa-circle-check', 'পেমেন্ট পাওয়া গেছে', 'ধন্যবাদ! আপনার প্রোডাক্ট প্রস্তুত করা হচ্ছে। এই পেজ নিজে থেকেই আপডেট হবে।');
+        keepPolling = !done;
+      } else if (order.paymentStatus === 'unpaid') {
+        top = hero('wait', 'fa-hourglass-half', 'পেমেন্টের অপেক্ষায়', 'আপনি এইমাত্র পেমেন্ট করে থাকলে অপেক্ষা করুন — আমরা EPS এর সাথে যাচাই করছি।');
+        keepPolling = true;
+      } else if (order.paymentStatus === 'mismatch') {
+        top = hero('bad', 'fa-triangle-exclamation', 'পেমেন্ট পর্যালোচনা প্রয়োজন', 'প্রাপ্ত টাকার পরিমাণ অর্ডারের সাথে মিলছে না। অর্ডার নম্বর দিয়ে সাপোর্টে যোগাযোগ করুন।');
+      } else {
+        top = hero('bad', 'fa-circle-xmark', 'পেমেন্ট সম্পন্ন হয়নি', 'কোনো টাকা কাটা হয়নি। আবার চেষ্টা করতে পারেন — আপনার কার্ট সংরক্ষিত আছে।');
+      }
+
+      const actions = order.paymentStatus === 'paid' || order.paymentStatus === 'unpaid'
+        ? `<a href="index.html" class="os-btn os-btn-light"><i class="fas fa-store"></i> কেনাকাটা চালিয়ে যান</a>`
+        : `<a href="checkout.html" class="os-btn"><i class="fas fa-rotate-right"></i> আবার চেষ্টা করুন</a><a href="index.html" class="os-btn os-btn-light">শপে ফিরে যান</a>`;
+
+      root.innerHTML = `
+        ${top}
+        <div class="os-body">
+          <div class="os-order-id">অর্ডার <strong>#${order.id}</strong> · ৳${Number(order.total).toLocaleString('bn-BD')}</div>
+          ${renderItems(order)}
+          <div class="os-actions">${actions}</div>
+        </div>`;
+
+      if (order.paymentStatus === 'paid') onPaid(order);
+      return keepPolling;
+    }
+
+    // Runs once per order: empty the cart and tell Meta about the purchase.
+    function onPaid(order) {
+      const key = 'pixelsub_paid_' + order.id;
+      if (localStorage.getItem(key)) return;
+      localStorage.setItem(key, '1');
+      localStorage.removeItem('pixelsub_cart');
+      sessionStorage.removeItem('pixelsub_pending_order');
+      if (typeof fbq === 'function') {
+        // Same event_id the server sends to the Conversions API, so Meta de-duplicates.
+        fbq('track', 'Purchase', { value: Number(order.total), currency: 'BDT', content_type: 'product' }, { eventID: 'order_' + order.id });
+      }
+    }
+
+    async function load() {
+      try {
+        const res = await fetch(`/api/order-status/${encodeURIComponent(orderId)}?t=${encodeURIComponent(token || '')}`);
+        if (res.status === 404) {
+          root.innerHTML = hero('bad', 'fa-circle-question', 'অর্ডার পাওয়া যায়নি', 'এই লিংকটি সঠিক নয় বা মেয়াদ শেষ।') +
+            '<div class="os-body"><div class="os-actions"><a href="index.html" class="os-btn">শপে ফিরে যান</a></div></div>';
+          return;
+        }
+        if (!res.ok) throw new Error('bad response');
+        const order = await res.json();
+        const again = render(order);
+        // Poll while a payment or delivery is still in flight, for up to ~10 minutes.
+        if (again && ++polls < 60) pollTimer = setTimeout(load, polls < 10 ? 3000 : 10000);
+      } catch (e) {
+        if (++polls < 60) pollTimer = setTimeout(load, 5000);
+      }
+    }
+
+    document.addEventListener('click', e => {
+      const btn = e.target.closest('.os-copy');
+      if (!btn) return;
+      navigator.clipboard.writeText(btn.dataset.copy).then(() => {
+        btn.innerHTML = '<i class="fas fa-check"></i> কপি হয়েছে';
+        setTimeout(() => { btn.innerHTML = '<i class="far fa-copy"></i> Copy'; }, 1500);
+      });
+    });
+
+    if (!orderId || !token) location.replace('index.html');
+    else load();
+  </script>
+</body>
+</html>

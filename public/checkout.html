@@ -1,13 +1,14 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="bn">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Checkout — PixelSub</title>
-  <meta name="description" content="Complete your order at PixelSub. Pay with bKash, Nagad, or Rocket.">
+  <title>চেকআউট — PixelSub</title>
+  <meta name="description" content="PixelSub এ আপনার অর্ডার সম্পন্ন করুন। EPS দিয়ে নিরাপদে অনলাইনে পেমেন্ট করুন।">
   <link rel="icon" type="image/png" href="favicon.png">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="theme.css">
 
   <!-- Meta Pixel Code -->
   <script>
@@ -27,96 +28,6 @@
   src="https://www.facebook.com/tr?id=2169090577007704&ev=PageView&noscript=1"/></noscript>
   <!-- End Meta Pixel Code -->
 
-  <style>
-    .checkout-page { padding: 100px 0 60px; min-height: 100vh; }
-    .checkout-grid { display: grid; grid-template-columns: 1fr 420px; gap: 30px; }
-    @media(max-width:900px) { .checkout-grid { grid-template-columns: 1fr; } }
-
-    .checkout-card { background: #fff; border-radius: 12px; box-shadow: 0 2px 12px rgba(0,0,0,0.06); overflow: hidden; }
-    .checkout-card-header { padding: 18px 24px; border-bottom: 1px solid #f0f0f0; }
-    .checkout-card-header h2 { font-size: 1.1rem; font-weight: 700; display: flex; align-items: center; gap: 8px; }
-    .checkout-card-header h2 i { color: var(--primary); }
-    .checkout-card-body { padding: 24px; }
-
-    /* Order Summary */
-    .order-items { list-style: none; }
-    .order-item { display: flex; align-items: center; gap: 14px; padding: 12px 0; border-bottom: 1px solid #f5f5f5; }
-    .order-item:last-child { border-bottom: none; }
-    .order-item img { width: 56px; height: 56px; border-radius: 8px; object-fit: cover; }
-    .order-item-info { flex: 1; }
-    .order-item-info h4 { font-size: 0.9rem; font-weight: 600; margin-bottom: 2px; }
-    .order-item-info .oi-meta { font-size: 0.8rem; color: #999; }
-    .order-item-price { font-weight: 700; color: var(--primary); white-space: nowrap; }
-
-    .order-totals { margin-top: 16px; padding-top: 16px; border-top: 2px solid #f0f0f0; }
-    .order-total-row { display: flex; justify-content: space-between; padding: 6px 0; font-size: 0.9rem; }
-    .order-total-row.grand { font-size: 1.15rem; font-weight: 800; color: var(--primary); padding-top: 12px; border-top: 2px solid #eee; margin-top: 8px; }
-
-    /* Form */
-    .co-form .form-group { margin-bottom: 16px; }
-    .co-form label { display: block; font-weight: 600; font-size: 0.85rem; margin-bottom: 6px; color: #333; }
-    .co-form input, .co-form select, .co-form textarea {
-      width: 100%; padding: 11px 14px; border: 1px solid #ddd; border-radius: 8px;
-      font-size: 0.9rem; transition: border-color 0.2s;
-    }
-    .co-form input:focus, .co-form select:focus, .co-form textarea:focus {
-      border-color: var(--primary); box-shadow: 0 0 0 3px rgba(var(--primary-rgb), 0.08); outline: none;
-    }
-    .co-form textarea { resize: vertical; min-height: 60px; }
-
-    /* Payment Methods */
-    .payment-methods { display: flex; flex-direction: column; gap: 10px; }
-    .payment-option {
-      border: 2px solid #eee; border-radius: 10px; padding: 14px 16px;
-      display: flex; align-items: center; gap: 12px; cursor: pointer; transition: all 0.2s;
-    }
-    .payment-option:hover { border-color: #ccc; }
-    .payment-option.active { border-color: var(--primary); background: var(--primary-wash); }
-    .payment-option input[type="radio"] { accent-color: var(--primary); width: 18px; height: 18px; }
-    .payment-option .pm-logo { width: 40px; height: 40px; border-radius: 8px; object-fit: contain; background: #f8f8f8; padding: 4px; }
-    .payment-option .pm-info h4 { font-size: 0.9rem; font-weight: 700; }
-    .payment-option .pm-info p { font-size: 0.75rem; color: #999; }
-
-    /* Payment Instructions */
-    .payment-instructions {
-      background: #f8fdf9; border: 1px solid #d4edda; border-radius: 10px;
-      padding: 16px; margin-top: 16px; display: none;
-    }
-    .payment-instructions.active { display: block; animation: fadeIn 0.3s; }
-    .payment-instructions h4 { font-size: 0.9rem; font-weight: 700; color: #27ae60; margin-bottom: 10px; }
-    .payment-instructions ol { padding-left: 20px; font-size: 0.85rem; color: #555; }
-    .payment-instructions ol li { margin-bottom: 6px; }
-    .payment-instructions .pay-number {
-      background: var(--primary); color: #fff; padding: 10px 16px; border-radius: 8px;
-      font-size: 1.1rem; font-weight: 700; text-align: center; margin: 10px 0;
-      letter-spacing: 1px;
-    }
-
-    .trx-group { margin-top: 12px; }
-
-    /* Submit */
-    .btn-place-order {
-      width: 100%; padding: 14px; background: var(--primary); color: #fff; border: none;
-      border-radius: 10px; font-size: 1rem; font-weight: 700; cursor: pointer;
-      transition: background 0.2s; margin-top: 16px;
-      display: flex; align-items: center; justify-content: center; gap: 8px;
-    }
-    .btn-place-order:hover { background: var(--primary-dark); }
-    .btn-place-order:disabled { background: #ccc; cursor: not-allowed; }
-
-    /* Success */
-    .order-success { text-align: center; padding: 60px 20px; display: none; }
-    .order-success.active { display: block; }
-    .order-success .success-icon { font-size: 4rem; color: #27ae60; margin-bottom: 16px; }
-    .order-success h2 { font-size: 1.5rem; margin-bottom: 8px; }
-    .order-success p { color: #666; margin-bottom: 20px; }
-    .order-success .order-id { background: #f0f2f5; padding: 10px 20px; border-radius: 8px; font-weight: 700; display: inline-block; margin-bottom: 20px; }
-
-    .empty-cart-msg { text-align: center; padding: 60px 20px; color: #999; }
-    .empty-cart-msg i { font-size: 3rem; margin-bottom: 16px; display: block; opacity: 0.3; }
-
-    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
-  </style>
 </head>
 <body>
 
@@ -130,7 +41,7 @@
         </a>
       </div>
       <div class="header-actions">
-        <a href="index.html" class="login-btn"><i class="fas fa-arrow-left"></i> Back to Shop</a>
+        <a href="index.html" class="login-btn"><i class="fas fa-arrow-left"></i> শপে ফিরে যান</a>
       </div>
     </div>
   </header>
@@ -139,151 +50,96 @@
   <section class="checkout-page">
     <div class="container">
 
+      <div class="co-heading">
+        <span class="eyebrow">নিরাপদ চেকআউট</span>
+        <h1>আপনার অর্ডার সম্পন্ন করুন</h1>
+      </div>
+
       <!-- Empty Cart Message -->
       <div class="empty-cart-msg" id="emptyCart" style="display:none;">
         <i class="fas fa-shopping-cart"></i>
-        <h2>Your cart is empty</h2>
-        <p>Add some products before checking out.</p>
+        <h2>আপনার কার্ট খালি</h2>
+        <p>চেকআউটের আগে কিছু প্রোডাক্ট কার্টে যোগ করুন।</p>
         <a href="index.html" class="btn-place-order" style="max-width:300px;margin:0 auto;text-decoration:none;">
-          <i class="fas fa-arrow-left"></i> Continue Shopping
-        </a>
-      </div>
-
-      <!-- Order Success -->
-      <div class="order-success" id="orderSuccess">
-        <div class="success-icon"><i class="fas fa-check-circle"></i></div>
-        <h2>Order Placed Successfully! 🎉</h2>
-        <p>Thank you for your order. We'll verify your payment and deliver within 10 minutes.</p>
-        <div class="order-id" id="successOrderId">Order #0000</div>
-        <p style="font-size:0.85rem;">You will be redirected to WhatsApp to confirm your order.</p>
-        <a href="index.html" class="btn-place-order" style="max-width:300px;margin:16px auto 0;text-decoration:none;background:#27ae60;">
-          <i class="fas fa-home"></i> Back to Home
+          <i class="fas fa-arrow-left"></i> কেনাকাটা চালিয়ে যান
         </a>
       </div>
 
       <!-- Checkout Form -->
       <div class="checkout-grid" id="checkoutGrid">
 
-        <!-- Left: Customer Info + Payment -->
         <div>
-          <!-- Customer Info -->
           <div class="checkout-card" style="margin-bottom: 20px;">
             <div class="checkout-card-header">
-              <h2><i class="fas fa-user"></i> Customer Information</h2>
+              <h2><i class="fas fa-user"></i> আপনার তথ্য</h2>
             </div>
             <div class="checkout-card-body">
-              <form class="co-form" id="checkoutForm" onsubmit="return false;">
+              <form class="co-form" id="checkoutForm" onsubmit="placeOrder(); return false;">
                 <div class="form-group">
-                  <label>Full Name *</label>
-                  <input type="text" id="coName" required placeholder="আপনার নাম">
+                  <label for="coName">পুরো নাম *</label>
+                  <input type="text" id="coName" required autocomplete="name" placeholder="আপনার নাম">
                 </div>
                 <div class="form-group">
-                  <label>Email Address *</label>
-                  <input type="email" id="coEmail" required placeholder="you@example.com">
+                  <label for="coEmail">ইমেইল ঠিকানা *</label>
+                  <input type="email" id="coEmail" required autocomplete="email" placeholder="you@example.com">
                 </div>
                 <div class="form-group">
-                  <label>Phone Number (WhatsApp) *</label>
-                  <input type="tel" id="coPhone" required placeholder="01XXXXXXXXX">
+                  <label for="coPhone">ফোন নম্বর (হোয়াটসঅ্যাপ) *</label>
+                  <input type="tel" id="coPhone" required autocomplete="tel" placeholder="01XXXXXXXXX">
                 </div>
-                <div class="form-group">
-                  <label>Note (Optional)</label>
-                  <textarea id="coNote" placeholder="Any special instructions..."></textarea>
+                <div class="form-group" style="margin-bottom:0;">
+                  <label for="coNote">নোট (ঐচ্ছিক)</label>
+                  <textarea id="coNote" placeholder="আমাদের কিছু জানানোর থাকলে লিখুন"></textarea>
                 </div>
               </form>
             </div>
           </div>
 
-          <!-- Payment Method -->
           <div class="checkout-card">
             <div class="checkout-card-header">
-              <h2><i class="fas fa-credit-card"></i> Payment Method</h2>
+              <h2><i class="fas fa-credit-card"></i> পেমেন্ট</h2>
             </div>
             <div class="checkout-card-body">
-              <div class="payment-methods" id="paymentMethods">
-                <label class="payment-option active" data-method="bkash">
-                  <input type="radio" name="payment" value="bkash" checked>
-                  <div class="pm-logo" style="background:#E2136E;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:0.7rem;">bKash</div>
-                  <div class="pm-info">
-                    <h4>bKash</h4>
-                    <p>Send Money / Payment</p>
-                  </div>
-                </label>
-                <label class="payment-option" data-method="nagad">
-                  <input type="radio" name="payment" value="nagad">
-                  <div class="pm-logo" style="background:#F6921E;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:0.7rem;">Nagad</div>
-                  <div class="pm-info">
-                    <h4>Nagad</h4>
-                    <p>Send Money / Payment</p>
-                  </div>
-                </label>
-                <label class="payment-option" data-method="rocket">
-                  <input type="radio" name="payment" value="rocket">
-                  <div class="pm-logo" style="background:#8B3A9F;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:0.7rem;">Rocket</div>
-                  <div class="pm-info">
-                    <h4>Rocket</h4>
-                    <p>Send Money / Payment</p>
-                  </div>
-                </label>
-              </div>
-
-              <!-- Payment Instructions -->
-              <div class="payment-instructions active" id="paymentInstructions">
-                <h4><i class="fas fa-info-circle"></i> Payment Instructions</h4>
-                <ol>
-                  <li>Open your <strong id="methodName">bKash</strong> app</li>
-                  <li>Go to <strong>"Send Money"</strong></li>
-                  <li>Send the exact amount to:</li>
-                </ol>
-                <div class="pay-number" id="payNumber">01XXXXXXXXX</div>
-                <ol start="4">
-                  <li>Enter the <strong>Transaction ID (TrxID)</strong> below</li>
-                  <li>Click <strong>"Place Order"</strong></li>
-                </ol>
-
-                <div class="trx-group">
-                  <div class="form-group">
-                    <label>Your Payment Number *</label>
-                    <input type="tel" id="coSender" required placeholder="01XXXXXXXXX">
-                  </div>
-                  <div class="form-group" style="margin-bottom:0;">
-                    <label>Transaction ID (TrxID) *</label>
-                    <input type="text" id="coTrxId" required placeholder="e.g. ABC123XYZ">
-                  </div>
+              <div class="eps-box">
+                <div class="eps-logo">EPS</div>
+                <div>
+                  <h4>EPS দিয়ে অনলাইনে পেমেন্ট করুন</h4>
+                  <p>কার্ড, মোবাইল ব্যাংকিং ও ইন্টারনেট ব্যাংকিং — EPS এর নিরাপদ পেমেন্ট পেজে।</p>
                 </div>
               </div>
+              <ul class="co-steps">
+                <li><i class="fas fa-check-circle"></i> পেমেন্টের জন্য আপনাকে EPS এ নিয়ে যাওয়া হবে</li>
+                <li><i class="fas fa-check-circle"></i> পেমেন্ট নিজে থেকেই কনফার্ম হবে — TrxID লাগবে না</li>
+                <li><i class="fas fa-check-circle"></i> পার্সোনাল প্রোডাক্ট সাথে সাথে অটো ডেলিভারি; শেয়ার্ড প্রোডাক্ট আমাদের টিম ডেলিভারি দেবে</li>
+              </ul>
             </div>
           </div>
         </div>
 
-        <!-- Right: Order Summary -->
         <div>
-          <div class="checkout-card" style="position:sticky;top:80px;">
+          <div class="checkout-card co-sticky">
             <div class="checkout-card-header">
-              <h2><i class="fas fa-shopping-bag"></i> Order Summary</h2>
+              <h2><i class="fas fa-shopping-bag"></i> অর্ডার সারাংশ</h2>
             </div>
             <div class="checkout-card-body">
               <ul class="order-items" id="orderItems"></ul>
               <div class="order-totals">
                 <div class="order-total-row">
-                  <span>Subtotal</span>
+                  <span>সাবটোটাল</span>
                   <span id="coSubtotal">৳0</span>
                 </div>
-                <div class="order-total-row">
-                  <span>Delivery</span>
-                  <span style="color:#27ae60;">Free (Instant)</span>
-                </div>
                 <div class="order-total-row grand">
-                  <span>Total</span>
+                  <span>মোট</span>
                   <span id="coTotal">৳0</span>
                 </div>
               </div>
 
               <button class="btn-place-order" id="placeOrderBtn" onclick="placeOrder()">
-                <i class="fas fa-lock"></i> Place Order
+                <i class="fas fa-lock"></i> এখন পেমেন্ট করুন
               </button>
 
-              <p style="text-align:center;font-size:0.75rem;color:#999;margin-top:10px;">
-                <i class="fas fa-shield-alt"></i> Your payment is secure. We deliver within 10 minutes.
+              <p class="co-secure">
+                <i class="fas fa-shield-alt"></i> EPS দ্বারা সুরক্ষিত। আপনার কার্ড বা ওয়ালেটের তথ্য আমরা দেখি না।
               </p>
             </div>
           </div>
@@ -293,23 +149,11 @@
     </div>
   </section>
 
-  <!-- Toast -->
   <div class="toast-container" id="toastContainer"></div>
 
   <script>
-    // ===== Load cart & products =====
     let products = [];
     let cart = JSON.parse(localStorage.getItem('pixelsub_cart')) || [];
-
-    // Payment numbers (will be loaded from settings)
-    const paymentNumbers = {
-      bkash: '01XXXXXXXXX',
-      nagad: '01XXXXXXXXX',
-      rocket: '01XXXXXXXXX'
-    };
-
-    // Store WhatsApp number for the post-order confirmation redirect.
-    let supportWhatsapp = '';
 
     // Each cart line already carries the price of the plan that was chosen.
     // The server re-derives it from the plan row before saving the order.
@@ -317,30 +161,26 @@
       return item.price ?? product.price;
     }
 
+    function esc(v) {
+      return String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
     document.addEventListener('DOMContentLoaded', async () => {
-      // Load products
       try {
         const res = await fetch('/api/products');
         if (res.ok) products = await res.json();
-      } catch(e) {}
+      } catch (e) {}
 
-      // Load settings for payment numbers
       try {
         const res = await fetch('/api/settings');
         if (res.ok) {
           const settings = await res.json();
-          if (settings.bkashNumber) paymentNumbers.bkash = settings.bkashNumber;
-          if (settings.nagadNumber) paymentNumbers.nagad = settings.nagadNumber;
-          if (settings.rocketNumber) paymentNumbers.rocket = settings.rocketNumber;
-          if (settings.whatsapp) supportWhatsapp = settings.whatsapp;
-
-          // Header logo and name come from settings, same as the other pages.
           const name = settings.siteName || 'PixelSub';
           document.querySelectorAll('.logo').forEach(logo => {
             const icon = logo.querySelector('.logo-icon');
             const text = logo.querySelector('span');
             if (settings.logoUrl && icon) {
-              icon.innerHTML = `<img src="${settings.logoUrl}" alt="${name}">`;
+              icon.innerHTML = `<img src="${esc(settings.logoUrl)}" alt="${esc(name)}">`;
               icon.classList.add('logo-icon-image');
             }
             if (text) text.textContent = name;
@@ -349,28 +189,27 @@
           // This page does not load script.js, so add the WhatsApp button here.
           const digits = String(settings.whatsapp || '').replace(/[^0-9]/g, '');
           if (digits) {
-            const msg = encodeURIComponent(`Hi ${name}, I have a question about my order.`);
+            const msg = encodeURIComponent(`হ্যালো ${name}, আমার অর্ডার সম্পর্কে একটি প্রশ্ন আছে।`);
             const wa = document.createElement('a');
             wa.className = 'wa-float';
             wa.href = `https://wa.me/${digits}?text=${msg}`;
             wa.target = '_blank';
             wa.rel = 'noopener';
-            wa.setAttribute('aria-label', 'Chat with us on WhatsApp');
+            wa.setAttribute('aria-label', 'হোয়াটসঅ্যাপে আমাদের সাথে কথা বলুন');
             wa.innerHTML = '<i class="fab fa-whatsapp"></i><span>WhatsApp</span>';
             document.body.appendChild(wa);
           }
         }
-      } catch(e) {}
+      } catch (e) {}
 
       if (cart.length === 0) {
         document.getElementById('checkoutGrid').style.display = 'none';
         document.getElementById('emptyCart').style.display = 'block';
+        document.querySelector('.co-heading').style.display = 'none';
         return;
       }
 
       renderOrderSummary();
-      initPaymentMethods();
-      updatePaymentNumber('bkash');
     });
 
     function renderOrderSummary() {
@@ -382,39 +221,29 @@
         if (!product) return '';
         const itemPrice = unitPriceFor(item, product);
         subtotal += itemPrice * item.qty;
-        const planLabel = item.label ? `<br><span class="oi-meta">${item.label}</span>` : '';
+        const planLabel = item.label ? `<br><span class="oi-meta">${esc(item.label)}</span>` : '';
+        const how = product.deliveryType === 'personal'
+          ? '<span class="co-tag co-tag-auto"><i class="fas fa-bolt"></i> তাৎক্ষণিক</span>'
+          : '<span class="co-tag"><i class="fas fa-user-clock"></i> টিম ডেলিভারি দেবে</span>';
         return `
           <li class="order-item">
-            <img src="${product.image}" alt="${product.name}">
+            <img src="${esc(product.image)}" alt="${esc(product.name)}">
             <div class="order-item-info">
-              <h4>${product.name}</h4>
-              <span class="oi-meta">Qty: ${item.qty}</span>${planLabel}
+              <h4>${esc(product.name)}</h4>
+              <span class="oi-meta">পরিমাণ: ${item.qty}</span>${planLabel}<br>${how}
             </div>
-            <div class="order-item-price">৳${(itemPrice * item.qty).toLocaleString()}</div>
+            <div class="order-item-price">৳${(itemPrice * item.qty).toLocaleString('bn-BD')}</div>
           </li>
         `;
       }).join('');
 
-      document.getElementById('coSubtotal').textContent = `৳${subtotal.toLocaleString()}`;
-      document.getElementById('coTotal').textContent = `৳${subtotal.toLocaleString()}`;
+      document.getElementById('coSubtotal').textContent = `৳${subtotal.toLocaleString('bn-BD')}`;
+      document.getElementById('coTotal').textContent = `৳${subtotal.toLocaleString('bn-BD')}`;
     }
 
-    function initPaymentMethods() {
-      document.querySelectorAll('.payment-option').forEach(opt => {
-        opt.addEventListener('click', () => {
-          document.querySelectorAll('.payment-option').forEach(o => o.classList.remove('active'));
-          opt.classList.add('active');
-          const method = opt.dataset.method;
-          updatePaymentNumber(method);
-        });
-      });
-    }
-
-    function updatePaymentNumber(method) {
-      const names = { bkash: 'bKash', nagad: 'Nagad', rocket: 'Rocket' };
-      document.getElementById('methodName').textContent = names[method];
-      document.getElementById('payNumber').textContent = paymentNumbers[method] || '01XXXXXXXXX';
-      document.getElementById('paymentInstructions').classList.add('active');
+    function resetPayButton(btn) {
+      btn.disabled = false;
+      btn.innerHTML = '<i class="fas fa-lock"></i> এখন পেমেন্ট করুন';
     }
 
     async function placeOrder() {
@@ -422,42 +251,26 @@
       const email = document.getElementById('coEmail').value.trim();
       const phone = document.getElementById('coPhone').value.trim();
       const note = document.getElementById('coNote').value.trim();
-      const trxId = document.getElementById('coTrxId').value.trim();
-      const senderNumber = document.getElementById('coSender').value.trim();
-      const paymentMethod = document.querySelector('input[name="payment"]:checked')?.value;
 
       if (!name || !email || !phone) {
-        showToast('Please fill in all required fields', 'error');
-        return;
-      }
-      if (senderNumber.replace(/[^0-9]/g, '').length < 11) {
-        showToast('Please enter the 11-digit number you paid from', 'error');
-        return;
-      }
-      if (!trxId) {
-        showToast('Please enter your Transaction ID', 'error');
+        showToast('অনুগ্রহ করে নাম, ইমেইল ও ফোন নম্বর দিন', 'error');
         return;
       }
 
       const btn = document.getElementById('placeOrderBtn');
       btn.disabled = true;
-      btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Processing...';
+      btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> EPS এ যাচ্ছে...';
 
       // Send the selection only — the server prices the order and returns the total.
       const items = cart.map(item => {
         const product = products.find(p => p.id === item.id);
         if (!product) return null;
-        return {
-          productId: product.id,
-          qty: item.qty,
-          planId: item.planId ?? null
-        };
+        return { productId: product.id, qty: item.qty, planId: item.planId ?? null };
       }).filter(Boolean);
 
       if (items.length === 0) {
-        showToast('Your cart items are no longer available', 'error');
-        btn.disabled = false;
-        btn.innerHTML = '<i class="fas fa-lock"></i> Place Order';
+        showToast('আপনার কার্টের প্রোডাক্ট আর পাওয়া যাচ্ছে না', 'error');
+        resetPayButton(btn);
         return;
       }
 
@@ -465,80 +278,31 @@
         const res = await fetch('/api/orders', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            customerName: name,
-            customerEmail: email,
-            customerPhone: phone,
-            note,
-            paymentMethod,
-            transactionId: trxId,
-            senderNumber,
-            items
-          })
+          body: JSON.stringify({ customerName: name, customerEmail: email, customerPhone: phone, note, items })
         });
+        const data = await res.json().catch(() => ({}));
 
-        if (res.ok) {
-          const order = await res.json();
-
-          // Prices come back priced by the server — use those, not local guesses.
-          const orderItems = typeof order.items === 'string' ? JSON.parse(order.items) : (order.items || []);
-          const orderTotal = parseFloat(order.total || 0);
-
-          // Clear cart
-          localStorage.removeItem('pixelsub_cart');
-          cart = [];
-
-          // Show success
-          document.getElementById('checkoutGrid').style.display = 'none';
-          document.getElementById('orderSuccess').style.display = 'block';
-          document.getElementById('successOrderId').textContent = `Order #${order.id}`;
-
-          // Meta Pixel - Purchase event
-          if (typeof fbq === 'function') {
-            fbq('track', 'Purchase', { value: orderTotal, currency: 'BDT', content_type: 'product' });
-          }
-
-          // Redirect to WhatsApp after 2 seconds
-          setTimeout(() => {
-            const itemLines = orderItems
-              .map(i => {
-                const variant = i.plan ? ` (${i.plan})` : '';
-                return `• ${i.name}${variant} x${i.qty} = ৳${Number(i.lineTotal).toLocaleString()}`;
-              })
-              .join('\n');
-
-            const whatsappMsg = encodeURIComponent(
-              `🛒 New Order #${order.id}\n\n` +
-              `👤 Name: ${name}\n📧 Email: ${email}\n📱 Phone: ${phone}\n\n` +
-              `📦 Items:\n${itemLines}\n\n` +
-              `💰 Total: ৳${orderTotal.toLocaleString()}\n💳 Payment: ${paymentMethod}\n🔢 TrxID: ${trxId}\n\n` +
-              `Please confirm and deliver. Thank you!`
-            );
-
-            // Send to the store's WhatsApp number from settings (digits only).
-            const target = supportWhatsapp.replace(/[^0-9]/g, '');
-            window.open(`https://wa.me/${target}?text=${whatsappMsg}`, '_blank');
-          }, 2000);
-        } else {
-          const data = await res.json().catch(() => ({}));
-          showToast(data.error || 'Order failed. Please try again.', 'error');
-          btn.disabled = false;
-          btn.innerHTML = '<i class="fas fa-lock"></i> Place Order';
+        if (res.ok && data.redirectUrl) {
+          // The cart is kept until the payment is confirmed, so a cancelled
+          // payment does not lose it. order-status.html clears it on success.
+          sessionStorage.setItem('pixelsub_pending_order', String(data.orderId));
+          window.location.href = data.redirectUrl;
+          return;
         }
-      } catch(e) {
-        showToast('Server error. Please try again.', 'error');
-        btn.disabled = false;
-        btn.innerHTML = '<i class="fas fa-lock"></i> Place Order';
+        showToast(data.error || 'পেমেন্ট শুরু করা যায়নি। আবার চেষ্টা করুন।', 'error');
+      } catch (e) {
+        showToast('সার্ভারে সমস্যা হয়েছে। আবার চেষ্টা করুন।', 'error');
       }
+      resetPayButton(btn);
     }
 
     function showToast(msg, type = 'success') {
       const container = document.getElementById('toastContainer');
       const toast = document.createElement('div');
       toast.className = `toast ${type}`;
-      toast.innerHTML = `<i class="fas ${type === 'success' ? 'fa-check-circle' : 'fa-exclamation-circle'}"></i><span>${msg}</span>`;
+      toast.innerHTML = `<i class="fas ${type === 'success' ? 'fa-check-circle' : 'fa-exclamation-circle'}"></i><span>${esc(msg)}</span>`;
       container.appendChild(toast);
-      setTimeout(() => toast.remove(), 3000);
+      setTimeout(() => toast.remove(), 4000);
     }
   </script>
 </body>

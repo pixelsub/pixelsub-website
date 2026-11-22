@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="bn">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -8,6 +8,7 @@
   <link rel="icon" type="image/png" href="favicon.png">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="theme.css">
 
   <!-- Meta Pixel Code -->
   <script>
@@ -32,7 +33,7 @@
   <header class="header" id="header">
     <div class="container header-inner">
       <div class="header-left">
-        <button class="menu-toggle" id="menuToggle" aria-label="Open menu">
+        <button class="menu-toggle" id="menuToggle" aria-label="মেনু খুলুন">
           <i class="fas fa-bars"></i>
         </button>
         <a href="index.html" class="logo">
@@ -42,18 +43,18 @@
       </div>
       <div class="search-bar" id="searchBar">
         <form autocomplete="off" onsubmit="return false;">
-          <input type="search" id="searchInput" placeholder="Search products..." aria-label="Search products">
-          <button type="submit" aria-label="Search"><i class="fas fa-search"></i></button>
+          <input type="search" id="searchInput" placeholder="প্রোডাক্ট খুঁজুন..." aria-label="প্রোডাক্ট খুঁজুন">
+          <button type="submit" aria-label="খুঁজুন"><i class="fas fa-search"></i></button>
         </form>
         <div class="search-results" id="searchResults"></div>
       </div>
       <div class="header-actions">
-        <button class="cart-btn" id="cartBtn" aria-label="Shopping cart">
+        <button class="cart-btn" id="cartBtn" aria-label="শপিং কার্ট">
           <i class="fas fa-shopping-cart"></i>
           <span class="cart-badge" id="cartBadge">0</span>
         </button>
-        <a href="#" class="login-btn" onclick="showToast('Login feature coming soon!', 'success'); return false;">
-          <i class="fas fa-user"></i> Login
+        <a href="#" class="login-btn" onclick="showToast('লগইন ফিচার শীঘ্রই আসছে!', 'success'); return false;">
+          <i class="fas fa-user"></i> লগইন
         </a>
       </div>
     </div>
@@ -62,11 +63,11 @@
   <!-- Breadcrumb -->
   <nav class="breadcrumb" id="breadcrumb">
     <div class="container">
-      <a href="index.html">Home</a>
+      <a href="index.html">হোম</a>
       <span>»</span>
-      <a href="index.html#all-products">Products</a>
+      <a href="index.html#all-products">প্রোডাক্ট</a>
       <span>»</span>
-      <strong id="breadcrumbName">Product Name</strong>
+      <strong id="breadcrumbName">প্রোডাক্টের নাম</strong>
     </div>
   </nav>
 
@@ -86,7 +87,7 @@
               <span class="pd-category" id="pdCategory"></span>
               <h1 id="pdTitle"></h1>
               <div class="pd-price-line">
-                <span class="pd-price-label">Price</span>
+                <span class="pd-price-label">দাম</span>
                 <span class="pd-price-value" id="pdPriceRange"></span>
               </div>
               <p class="pd-stock" id="pdStock"></p>
@@ -96,13 +97,13 @@
           <!-- Tabs -->
           <div class="pd-tabs">
             <div class="pd-tab-strip" id="pdTabStrip" role="tablist">
-              <button class="pd-tab active" data-tab="description" role="tab" aria-selected="true">Description</button>
-              <button class="pd-tab" data-tab="reviews" role="tab" aria-selected="false" hidden>Reviews</button>
-              <button class="pd-tab" data-tab="faq" role="tab" aria-selected="false" hidden>FAQ</button>
+              <button class="pd-tab active" data-tab="description" role="tab" aria-selected="true">বিবরণ</button>
+              <button class="pd-tab" data-tab="reviews" role="tab" aria-selected="false" hidden>রিভিউ</button>
+              <button class="pd-tab" data-tab="faq" role="tab" aria-selected="false" hidden>সাধারণ প্রশ্ন</button>
             </div>
 
             <div class="pd-tab-panel active" id="pdPanel-description" role="tabpanel">
-              <h3 id="pdAboutTitle">About this product</h3>
+              <h3 id="pdAboutTitle">এই প্রোডাক্ট সম্পর্কে</h3>
               <div class="pd-description" id="pdDescription"></div>
             </div>
 
@@ -121,42 +122,42 @@
           <div class="pd-offer-strip">
             <i class="fas fa-fire"></i>
             <div>
-              <strong>Limited Time Offer</strong>
-              <span>Price may increase soon — order now!</span>
+              <strong>সীমিত সময়ের অফার</strong>
+              <span>দাম যেকোনো সময় বাড়তে পারে — এখনই অর্ডার করুন!</span>
             </div>
           </div>
 
           <div class="pd-order-body">
-            <h2 class="pd-order-heading">Choose Your Plan</h2>
-            <div class="pd-plans" id="pdPlans" role="radiogroup" aria-label="Choose your plan"></div>
+            <h2 class="pd-order-heading">আপনার প্ল্যান বেছে নিন</h2>
+            <div class="pd-plans" id="pdPlans" role="radiogroup" aria-label="আপনার প্ল্যান বেছে নিন"></div>
 
             <dl class="pd-order-summary">
               <div class="pd-order-row">
-                <dt>Selected</dt>
+                <dt>নির্বাচিত</dt>
                 <dd id="pdSelectedLabel">—</dd>
               </div>
               <div class="pd-order-row pd-order-total">
-                <dt>Total</dt>
+                <dt>মোট</dt>
                 <dd id="pdTotal">৳0</dd>
               </div>
             </dl>
 
             <button class="pd-btn-order" id="pdCompleteOrder">
-              Complete Order <i class="fas fa-arrow-right"></i>
+              অর্ডার সম্পন্ন করুন <i class="fas fa-arrow-right"></i>
             </button>
             <button class="pd-btn-addcart" id="pdAddToCart">
-              <i class="fas fa-cart-plus"></i> Add to Cart
+              <i class="fas fa-cart-plus"></i> কার্টে যোগ করুন
             </button>
             <a class="pd-btn-chat" id="pdWhatsappChat" target="_blank" rel="noopener" hidden>
-              <i class="fab fa-whatsapp"></i> WhatsApp Live Chat
+              <i class="fab fa-whatsapp"></i> হোয়াটসঅ্যাপে চ্যাট করুন
             </a>
 
-            <p class="pd-secure"><i class="fas fa-lock"></i> Secure Transaction</p>
+            <p class="pd-secure"><i class="fas fa-lock"></i> নিরাপদ লেনদেন</p>
 
             <ul class="pd-assurances">
-              <li><i class="fas fa-bolt"></i> Fast delivery — usually within 10 minutes</li>
-              <li><i class="fas fa-shield-alt"></i> Full warranty for the whole plan period</li>
-              <li><i class="fas fa-envelope"></i> Activated on your own email</li>
+              <li><i class="fas fa-bolt"></i> দ্রুত ডেলিভারি — সাধারণত ১০ মিনিটের মধ্যে</li>
+              <li><i class="fas fa-shield-alt"></i> পুরো প্ল্যান মেয়াদে ওয়ারেন্টি</li>
+              <li><i class="fas fa-envelope"></i> আপনার নিজের ইমেইলে অ্যাক্টিভ হবে</li>
             </ul>
           </div>
         </aside>
@@ -170,7 +171,7 @@
     <div class="container">
       <div class="section-divider">
         <span class="line"></span>
-        <span class="label">Related Products</span>
+        <span class="label">সম্পর্কিত প্রোডাক্ট</span>
         <span class="line"></span>
       </div>
       <div class="products-grid" id="relatedProductsGrid"></div>
@@ -186,7 +187,7 @@
             <div class="logo-icon"><i class="fas fa-bolt"></i></div>
             <span>PixelSub</span>
           </a>
-          <p>PixelSub is your trusted source for premium digital products, software subscriptions, and online tools at the best prices in Bangladesh.</p>
+          <p>PixelSub বাংলাদেশে প্রিমিয়াম ডিজিটাল প্রোডাক্ট, সফটওয়্যার সাবস্ক্রিপশন ও অনলাইন টুলসের বিশ্বস্ত ঠিকানা।</p>
           <div class="footer-social">
             <a href="#" aria-label="Facebook"><i class="fab fa-facebook-f"></i></a>
             <a href="#" aria-label="Instagram"><i class="fab fa-instagram"></i></a>
@@ -195,42 +196,42 @@
           </div>
         </div>
         <div class="footer-col">
-          <h4>Quick Links</h4>
+          <h4>দ্রুত লিংক</h4>
           <ul>
-            <li><a href="index.html">Home</a></li>
-            <li><a href="index.html#all-products">All Products</a></li>
-            <li><a href="index.html#best-sellers">Best Sellers</a></li>
+            <li><a href="index.html">হোম</a></li>
+            <li><a href="index.html#all-products">সব প্রোডাক্ট</a></li>
+            <li><a href="index.html#best-sellers">বেস্ট সেলার</a></li>
           </ul>
         </div>
         <div class="footer-col">
-          <h4>Categories</h4>
+          <h4>ক্যাটাগরি</h4>
           <ul>
-            <li><a href="index.html#categories">AI Tools</a></li>
-            <li><a href="index.html#categories">Writing Tools</a></li>
-            <li><a href="index.html#categories">Educational</a></li>
-            <li><a href="index.html#categories">Software</a></li>
+            <li><a href="index.html#categories">এআই টুলস</a></li>
+            <li><a href="index.html#categories">রাইটিং টুলস</a></li>
+            <li><a href="index.html#categories">শিক্ষা</a></li>
+            <li><a href="index.html#categories">সফটওয়্যার</a></li>
           </ul>
         </div>
         <div class="footer-col">
-          <h4>Support</h4>
+          <h4>সাপোর্ট</h4>
           <ul>
-            <li><a href="#">Contact Us</a></li>
-            <li><a href="#">Privacy Policy</a></li>
-            <li><a href="#">Refund Policy</a></li>
-            <li><a href="#">Terms & Conditions</a></li>
+            <li><a href="#">যোগাযোগ করুন</a></li>
+            <li><a href="#">প্রাইভেসি পলিসি</a></li>
+            <li><a href="#">রিফান্ড পলিসি</a></li>
+            <li><a href="#">শর্তাবলি</a></li>
           </ul>
         </div>
       </div>
       <div class="footer-bottom">
         <div class="footer-bottom-inner">
-          <p>&copy; 2024 PixelSub. All rights reserved.</p>
+          <p>&copy; ২০২৪ PixelSub. সর্বস্বত্ব সংরক্ষিত।</p>
           <div class="payment-methods">
-            <span>We Accept:</span>
+            <span>পেমেন্ট মাধ্যম:</span>
             <div class="payment-icons">
-              <span class="payment-icon">bKash</span>
-              <span class="payment-icon">Nagad</span>
-              <span class="payment-icon">Rocket</span>
-              <span class="payment-icon">Bank</span>
+              <span class="payment-icon">EPS</span>
+              <span class="payment-icon">কার্ড</span>
+              <span class="payment-icon">মোবাইল ব্যাংকিং</span>
+              <span class="payment-icon">ব্যাংক</span>
             </div>
           </div>
         </div>
@@ -242,18 +243,18 @@
   <div class="cart-overlay" id="cartOverlay"></div>
   <div class="cart-sidebar" id="cartSidebar">
     <div class="cart-header">
-      <h3><i class="fas fa-shopping-cart"></i> Shopping Cart</h3>
-      <button class="cart-close" id="cartClose" aria-label="Close cart"><i class="fas fa-times"></i></button>
+      <h3><i class="fas fa-shopping-cart"></i> শপিং কার্ট</h3>
+      <button class="cart-close" id="cartClose" aria-label="কার্ট বন্ধ করুন"><i class="fas fa-times"></i></button>
     </div>
     <div class="cart-items" id="cartItems">
-      <div class="cart-empty"><i class="fas fa-shopping-cart"></i><p>Your cart is empty</p></div>
+      <div class="cart-empty"><i class="fas fa-shopping-cart"></i><p>আপনার কার্ট খালি</p></div>
     </div>
     <div class="cart-footer">
       <div class="cart-subtotal">
-        <span>Subtotal:</span>
+        <span>সাবটোটাল:</span>
         <span id="cartSubtotal">৳0</span>
       </div>
-      <button class="checkout-btn" onclick="goToCheckout()"><i class="fas fa-lock"></i> Proceed to Checkout</button>
+      <button class="checkout-btn" onclick="goToCheckout()"><i class="fas fa-lock"></i> চেকআউটে যান</button>
     </div>
   </div>
 
@@ -261,7 +262,7 @@
   <div class="toast-container" id="toastContainer"></div>
 
   <!-- Scroll to Top -->
-  <button class="scroll-top" id="scrollTop" aria-label="Scroll to top"><i class="fas fa-chevron-up"></i></button>
+  <button class="scroll-top" id="scrollTop" aria-label="উপরে যান"><i class="fas fa-chevron-up"></i></button>
 
   <script src="script.js"></script>
   <script>
@@ -272,7 +273,7 @@
     let pdPlans = [];
     let pdSelectedPlan = null;
 
-    const taka = n => `৳${Number(n).toLocaleString()}`;
+    const taka = n => `৳${Number(n).toLocaleString('bn-BD')}`;
 
     function escHtml(value) {
       return String(value ?? '').replace(/[&<>"']/g, c => (
@@ -326,7 +327,7 @@
 
       if (p.badge) {
         const badge = document.getElementById('pdBadge');
-        const labels = { sale: 'Sale!', hot: '🔥 Hot', new: '✨ New' };
+        const labels = { sale: 'অফার!', hot: 'হট', new: 'নতুন' };
         badge.textContent = labels[p.badge] || p.badge;
         badge.className = `pd-hero-badge badge-${p.badge}`;
         badge.hidden = false;
@@ -338,7 +339,7 @@
       document.getElementById('pdCategory').textContent = catName;
 
       document.getElementById('pdTitle').textContent = p.name;
-      document.getElementById('pdAboutTitle').textContent = `About ${p.name}`;
+      document.getElementById('pdAboutTitle').textContent = `${p.name} সম্পর্কে`;
 
       // Header shows the cheapest plan, since plans can differ widely.
       const plans = p.plans || [];
@@ -361,8 +362,8 @@
       const sold = p.inStock === false;
       stock.className = `pd-stock ${sold ? 'is-out' : 'is-in'}`;
       stock.innerHTML = sold
-        ? '<i class="fas fa-circle-xmark"></i> Stock out — currently unavailable'
-        : '<i class="fas fa-circle-check"></i> In stock — ready for instant delivery';
+        ? '<i class="fas fa-circle-xmark"></i> স্টক নেই — এখন পাওয়া যাচ্ছে না'
+        : '<i class="fas fa-circle-check"></i> স্টকে আছে — দ্রুত ডেলিভারির জন্য প্রস্তুত';
 
       if (sold) document.getElementById('pdOrderBox').classList.add('is-sold-out');
     }
@@ -374,7 +375,7 @@
         ? pdProduct.plans
         : [{
             id: null,
-            label: 'Standard',
+            label: 'স্ট্যান্ডার্ড',
             sublabel: '',
             price: pdProduct.price,
             originalPrice: pdProduct.originalPrice
@@ -435,7 +436,7 @@
       if (pdProduct.inStock === false) {
         orderBtn.disabled = true;
         cartBtn.disabled = true;
-        orderBtn.innerHTML = '<i class="fas fa-circle-xmark"></i> Out of Stock';
+        orderBtn.innerHTML = '<i class="fas fa-circle-xmark"></i> স্টক নেই';
         cartBtn.hidden = true;
         return;
       }
@@ -464,7 +465,7 @@
         const digits = String(settings.whatsapp || '').replace(/[^0-9]/g, '');
         if (!digits) return;
 
-        const msg = encodeURIComponent(`Hi, I want to know about ${pdProduct.name}.`);
+        const msg = encodeURIComponent(`হ্যালো, আমি ${pdProduct.name} সম্পর্কে জানতে চাই।`);
         btn.href = `https://wa.me/${digits}?text=${msg}`;
         btn.hidden = false;
       } catch (e) { /* leave it hidden */ }
@@ -481,18 +482,18 @@
         ? desc.split(/\n{2,}/).map(block =>
             `<p>${escHtml(block).replace(/\n/g, '<br>')}</p>`
           ).join('')
-        : '<p class="pd-empty">No description available yet.</p>';
+        : '<p class="pd-empty">এখনো কোনো বিবরণ যোগ করা হয়নি।</p>';
 
       // Reviews
       if (reviews.length) {
         const avg = reviews.reduce((s, r) => s + r.rating, 0) / reviews.length;
-        showTab('reviews', `Reviews (${reviews.length})`);
+        showTab('reviews', `রিভিউ (${reviews.length})`);
 
         document.getElementById('pdReviews').innerHTML = `
           <div class="pd-rating-summary">
             <strong>${avg.toFixed(1)}</strong>
             <span class="pd-stars">${stars(avg)}</span>
-            <small>${reviews.length} review${reviews.length === 1 ? '' : 's'}</small>
+            <small>${reviews.length}টি রিভিউ</small>
           </div>
           ${reviews.map(r => `
             <article class="pd-review">
@@ -508,7 +509,7 @@
 
       // FAQ
       if (faqs.length) {
-        showTab('faq', 'FAQ');
+        showTab('faq', 'সাধারণ প্রশ্ন');
         document.getElementById('pdFaqs').innerHTML = faqs.map((f, i) => `
           <details class="pd-faq" ${i === 0 ? 'open' : ''}>
             <summary>${escHtml(f.question)}</summary>

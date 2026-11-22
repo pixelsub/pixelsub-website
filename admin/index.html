@@ -258,6 +258,21 @@
                   </div>
                 </div>
 
+                <div class="form-row">
+                  <div class="form-group">
+                    <label>Delivery type</label>
+                    <select id="pDeliveryType">
+                      <option value="shared">Shared — I deliver it manually from Orders</option>
+                      <option value="personal">Personal — delivered automatically by the bot</option>
+                    </select>
+                  </div>
+                  <div class="form-group">
+                    <label>Bot product key</label>
+                    <input type="text" id="pBotKey" placeholder="e.g. chatgpt_plus_1m (sent to the bot API)">
+                    <p class="repeat-hint" style="margin:4px 0 0;">Personal products only. Whatever your bot uses to recognise this product.</p>
+                  </div>
+                </div>
+
                 <!-- Plans: each row has its own price, shown on the product page -->
                 <div class="repeat-section" id="plansSection">
                   <div class="repeat-header">
@@ -344,10 +359,10 @@
                       <th>Items</th>
                       <th>Total</th>
                       <th>Payment</th>
-                      <th>TrxID</th>
+                      <th>Payment ref</th>
                       <th>Status</th>
                       <th>Date</th>
-                      <th>Actions</th>
+                      <th>Delivery / Actions</th>
                     </tr>
                   </thead>
                   <tbody id="ordersTableBody"></tbody>
@@ -469,25 +484,41 @@
                     <input type="text" id="sYoutube" placeholder="https://youtube.com/...">
                   </div>
                 </div>
-                <h4 style="margin:20px 0 12px;font-size:0.95rem;">💳 Payment Numbers</h4>
-                <div class="form-row">
-                  <div class="form-group">
-                    <label>bKash Number</label>
-                    <input type="text" id="sBkash" placeholder="01XXXXXXXXX">
-                  </div>
-                  <div class="form-group">
-                    <label>Nagad Number</label>
-                    <input type="text" id="sNagad" placeholder="01XXXXXXXXX">
-                  </div>
-                </div>
-                <div class="form-row">
-                  <div class="form-group">
-                    <label>Rocket Number</label>
-                    <input type="text" id="sRocket" placeholder="01XXXXXXXXX">
-                  </div>
-                  <div class="form-group"></div>
-                </div>
                 <button type="submit" class="btn btn-primary"><i class="fas fa-save"></i> Save Settings</button>
+              </form>
+            </div>
+          </div>
+
+          <div class="card" style="margin-top:24px;">
+            <div class="card-header"><h3>Payment &amp; Bot Delivery</h3></div>
+            <div class="card-body">
+              <p class="repeat-hint" id="epsStatus" style="margin-bottom:14px;"></p>
+              <form id="integrationForm">
+                <h4 style="margin:0 0 6px;font-size:0.95rem;">🤖 Telegram bot API (personal products)</h4>
+                <p class="repeat-hint" style="margin-bottom:12px;">
+                  After a customer pays, each <strong>personal</strong> product is sent to this URL as a POST
+                  request. Shared products are never sent — you deliver those from the Orders page.
+                </p>
+                <div class="form-group">
+                  <label>Bot API URL</label>
+                  <input type="text" id="iBotUrl" placeholder="https://your-bot.example.com/api/deliver">
+                </div>
+                <div class="form-group">
+                  <label>Bot API key <span id="iBotKeyState" style="color:#888;font-weight:400;"></span></label>
+                  <input type="password" id="iBotKey" autocomplete="new-password" placeholder="Leave blank to keep the saved key">
+                  <label class="checkbox-label" style="margin-top:6px;"><input type="checkbox" id="iBotKeyClear"> Remove the saved key</label>
+                </div>
+                <div class="form-group">
+                  <label>Request body template (optional JSON)</label>
+                  <textarea id="iBotTemplate" rows="6" placeholder='Leave empty for the default body. Example:
+{"cmd":"deliver","order":"{{order_id}}","product":"{{product_key}}","qty":"{{quantity}}","email":"{{customer_email}}"}'></textarea>
+                  <p class="repeat-hint" style="margin:4px 0 0;">
+                    Placeholders: {{order_id}} {{item_index}} {{product_id}} {{product_name}} {{product_key}}
+                    {{plan}} {{quantity}} {{amount}} {{customer_name}} {{customer_email}} {{customer_phone}}.
+                    The key is sent as <code>Authorization: Bearer …</code> and <code>X-API-Key</code>.
+                  </p>
+                </div>
+                <button type="submit" class="btn btn-primary"><i class="fas fa-save"></i> Save Bot Settings</button>
               </form>
             </div>
           </div>

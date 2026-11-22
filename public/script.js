@@ -107,15 +107,15 @@ function mountWhatsappButton() {
   if (document.querySelector('.wa-float')) return;
 
   const name = siteSettings.siteName || 'PixelSub';
-  const message = encodeURIComponent(`Hi ${name}, I have a question about your products.`);
+  const message = encodeURIComponent(`হ্যালো ${name}, আপনাদের প্রোডাক্ট সম্পর্কে একটি প্রশ্ন আছে।`);
 
   const link = document.createElement('a');
   link.className = 'wa-float';
   link.href = `https://wa.me/${digits}?text=${message}`;
   link.target = '_blank';
   link.rel = 'noopener';
-  link.setAttribute('aria-label', 'Chat with us on WhatsApp');
-  link.innerHTML = '<i class="fab fa-whatsapp"></i><span>WhatsApp</span>';
+  link.setAttribute('aria-label', 'হোয়াটসঅ্যাপে আমাদের সাথে কথা বলুন');
+  link.innerHTML = '<i class="fab fa-whatsapp"></i><span>হোয়াটসঅ্যাপ</span>';
 
   document.body.appendChild(link);
 }
@@ -149,19 +149,19 @@ function applySocialLinks() {
 // Icon colours stay distinct so categories are easy to tell apart, but sit in
 // the blue/teal range around the brand rather than a full rainbow.
 const categories = [
-  { id: "all", name: "All Products", icon: "fas fa-th-large", color: "#1560f0" },
-  { id: "ai-tools", name: "AI Tools", icon: "fas fa-robot", color: "#0e9bb3" },
-  { id: "writing-tools", name: "Writing Tools", icon: "fas fa-pen-fancy", color: "#5b6ef5" },
-  { id: "educational", name: "Educational", icon: "fas fa-graduation-cap", color: "#e0a11b" },
-  { id: "graphics-tools", name: "Graphics Tools", icon: "fas fa-palette", color: "#7c5cf0" },
-  { id: "graphics-resources", name: "Graphics Resources", icon: "fas fa-pen-nib", color: "#12a37f" },
-  { id: "software", name: "Software & Apps", icon: "fas fa-laptop-code", color: "#0d47c4" },
-  { id: "vpn", name: "Premium VPN", icon: "fas fa-shield-alt", color: "#4d87f5" },
-  { id: "streaming", name: "Streaming", icon: "fas fa-play-circle", color: "#0e7490" },
-  { id: "gaming", name: "Gaming", icon: "fas fa-gamepad", color: "#12a37f" },
-  { id: "marketing", name: "Marketing Tools", icon: "fas fa-chart-line", color: "#c98a10" },
-  { id: "gift-cards", name: "Gift Cards", icon: "fas fa-gift", color: "#7c5cf0" },
-  { id: "web-elements", name: "Web Elements", icon: "fas fa-code", color: "#0e9bb3" }
+  { id: "all", name: "সব প্রোডাক্ট", icon: "fas fa-th-large", color: "#1560f0" },
+  { id: "ai-tools", name: "এআই টুলস", icon: "fas fa-robot", color: "#0e9bb3" },
+  { id: "writing-tools", name: "রাইটিং টুলস", icon: "fas fa-pen-fancy", color: "#5b6ef5" },
+  { id: "educational", name: "শিক্ষা", icon: "fas fa-graduation-cap", color: "#e0a11b" },
+  { id: "graphics-tools", name: "গ্রাফিক্স টুলস", icon: "fas fa-palette", color: "#7c5cf0" },
+  { id: "graphics-resources", name: "গ্রাফিক্স রিসোর্স", icon: "fas fa-pen-nib", color: "#12a37f" },
+  { id: "software", name: "সফটওয়্যার ও অ্যাপ", icon: "fas fa-laptop-code", color: "#0d47c4" },
+  { id: "vpn", name: "প্রিমিয়াম VPN", icon: "fas fa-shield-alt", color: "#4d87f5" },
+  { id: "streaming", name: "স্ট্রিমিং", icon: "fas fa-play-circle", color: "#0e7490" },
+  { id: "gaming", name: "গেমিং", icon: "fas fa-gamepad", color: "#12a37f" },
+  { id: "marketing", name: "মার্কেটিং টুলস", icon: "fas fa-chart-line", color: "#c98a10" },
+  { id: "gift-cards", name: "গিফট কার্ড", icon: "fas fa-gift", color: "#7c5cf0" },
+  { id: "web-elements", name: "ওয়েব এলিমেন্টস", icon: "fas fa-code", color: "#0e9bb3" }
 ];
 
 // ============ Cart State ============
@@ -185,7 +185,7 @@ function loadCart() {
     localStorage.setItem('pixelsub_cart', JSON.stringify(usable));
     // Toast containers may not exist yet, so defer the notice.
     document.addEventListener('DOMContentLoaded', () => {
-      showToast('Your cart was cleared — pricing has changed', 'error');
+      showToast('দাম পরিবর্তন হওয়ায় আপনার কার্ট খালি করা হয়েছে', 'error');
     });
   }
   return usable;
@@ -222,18 +222,18 @@ document.addEventListener('DOMContentLoaded', async () => {
 const FALLBACK_SLIDES = [
   {
     gradient: "linear-gradient(135deg, #1560f0 0%, #0d47c4 60%, #0a3694 100%)",
-    title: "Premium Digital Products",
-    subtitle: "Get access to top-tier tools at unbeatable prices"
+    title: "প্রিমিয়াম ডিজিটাল প্রোডাক্ট",
+    subtitle: "সেরা টুলস পান অবিশ্বাস্য দামে"
   },
   {
     gradient: "linear-gradient(135deg, #1c2434 0%, #24304a 60%, #141a26 100%)",
-    title: "Trusted Subscriptions",
-    subtitle: "Genuine accounts with full warranty and instant delivery"
+    title: "বিশ্বস্ত সাবস্ক্রিপশন",
+    subtitle: "ওয়ারেন্টি সহ আসল অ্যাকাউন্ট, দ্রুত ডেলিভারি"
   },
   {
     gradient: "linear-gradient(135deg, #12a37f 0%, #0e8265 60%, #0a6650 100%)",
-    title: "Best Prices in Bangladesh",
-    subtitle: "Pay with bKash, Nagad or Rocket"
+    title: "বাংলাদেশে সেরা দাম",
+    subtitle: "EPS দিয়ে নিরাপদ অনলাইন পেমেন্ট"
   }
 ];
 
@@ -263,9 +263,10 @@ async function initHeroCarousel() {
       <div class="hero-slide" style="background: ${slide.gradient};">
         <div class="hero-slide-content">
           <div class="hero-text-overlay">
+            <span class="hero-eyebrow">প্রিমিয়াম অ্যাকাউন্ট</span>
             <h1>${slide.title}</h1>
             <p>${slide.subtitle}</p>
-            <a href="#all-products" class="btn btn-primary">Shop Now <i class="fas fa-arrow-right"></i></a>
+            <a href="#all-products" class="btn btn-primary">এখনই কিনুন <i class="fas fa-arrow-right"></i></a>
           </div>
         </div>
       </div>
@@ -298,11 +299,17 @@ async function initHeroCarousel() {
   const carousel = document.querySelector('.hero-carousel');
   if (totalSlides < 2) return;
 
-  let autoplay = setInterval(() => goToSlide((currentSlide + 1) % totalSlides), 4500);
-  carousel.addEventListener('mouseenter', () => clearInterval(autoplay));
-  carousel.addEventListener('mouseleave', () => {
-    autoplay = setInterval(() => goToSlide((currentSlide + 1) % totalSlides), 4500);
-  });
+  // Autoplay never runs for people who asked for reduced motion, and pauses
+  // while the pointer or keyboard focus is inside the carousel.
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const start = () => setInterval(() => goToSlide((currentSlide + 1) % totalSlides), 4500);
+  let autoplay = reduceMotion ? null : start();
+  const pause = () => { clearInterval(autoplay); autoplay = null; };
+  const resume = () => { if (!reduceMotion && !autoplay) autoplay = start(); };
+  carousel.addEventListener('mouseenter', pause);
+  carousel.addEventListener('mouseleave', resume);
+  carousel.addEventListener('focusin', pause);
+  carousel.addEventListener('focusout', resume);
 
   let touchStartX = 0;
   carousel.addEventListener('touchstart', (e) => { touchStartX = e.touches[0].clientX; }, { passive: true });
@@ -331,13 +338,13 @@ function renderCategories() {
 function createOfferCard(product) {
   const badgeHTML = product.badge ? `
     <div class="product-badges">
-      <span class="badge badge-${product.badge}">${product.badge === 'sale' ? 'Sale!' : product.badge === 'hot' ? '🔥 Hot' : '✨ New'}</span>
+      <span class="badge badge-${product.badge}">${product.badge === 'sale' ? 'অফার!' : product.badge === 'hot' ? 'হট' : 'নতুন'}</span>
     </div>
   ` : '';
   const priceHTML = product.originalPrice ? `
-    <span class="original-price">৳${product.originalPrice.toLocaleString()}</span>
-    <span class="current-price">৳${product.price.toLocaleString()}</span>
-  ` : `<span class="current-price">৳${product.price.toLocaleString()}</span>`;
+    <span class="original-price">৳${product.originalPrice.toLocaleString('bn-BD')}</span>
+    <span class="current-price">৳${product.price.toLocaleString('bn-BD')}</span>
+  ` : `<span class="current-price">৳${product.price.toLocaleString('bn-BD')}</span>`;
   const productUrl = `product.html?id=${product.id}`;
   const sold = product.inStock === false;
   return `
@@ -351,7 +358,7 @@ function createOfferCard(product) {
         <h4><a href="${productUrl}">${product.name}</a></h4>
         <div class="product-price">${priceHTML}</div>
         <a class="buy-now-btn" href="${productUrl}">
-          <i class="fas fa-eye"></i> View Details
+          <i class="fas fa-eye"></i> বিস্তারিত দেখুন
         </a>
       </div>
     </div>
@@ -360,7 +367,7 @@ function createOfferCard(product) {
 
 // Ribbon drawn over the image of a sold-out product.
 function stockOverlay() {
-  return '<div class="stock-overlay"><span>Stock Out</span></div>';
+  return '<div class="stock-overlay"><span>স্টক নেই</span></div>';
 }
 
 function renderSpecialOffers() {
@@ -385,7 +392,7 @@ function renderAllProducts(filter = 'all') {
   if (!grid) return;
   const filtered = filter === 'all' ? products : products.filter(p => p.category === filter);
   if (filtered.length === 0) {
-    grid.innerHTML = `<div style="grid-column:1/-1;text-align:center;padding:50px;color:#999;"><i class="fas fa-search" style="font-size:2rem;margin-bottom:12px;display:block;opacity:0.4;"></i><p>No products found in this category.</p></div>`;
+    grid.innerHTML = `<div style="grid-column:1/-1;text-align:center;padding:50px;color:#999;"><i class="fas fa-search" style="font-size:2rem;margin-bottom:12px;display:block;opacity:0.4;"></i><p>এই ক্যাটাগরিতে কোনো প্রোডাক্ট পাওয়া যায়নি।</p></div>`;
     return;
   }
   grid.innerHTML = filtered.map(p => createProductCard(p)).join('');
@@ -395,14 +402,14 @@ function renderAllProducts(filter = 'all') {
 function createProductCard(product) {
   const badgeHTML = product.badge ? `
     <div class="product-badges">
-      <span class="badge badge-${product.badge}">${product.badge === 'sale' ? 'Sale!' : product.badge === 'hot' ? '🔥 Hot' : '✨ New'}</span>
+      <span class="badge badge-${product.badge}">${product.badge === 'sale' ? 'অফার!' : product.badge === 'hot' ? 'হট' : 'নতুন'}</span>
     </div>
   ` : '';
 
   const priceHTML = product.originalPrice ? `
-    <span class="original-price">৳${product.originalPrice.toLocaleString()}</span>
-    <span class="current-price">৳${product.price.toLocaleString()}</span>
-  ` : `<span class="current-price">৳${product.price.toLocaleString()}</span>`;
+    <span class="original-price">৳${product.originalPrice.toLocaleString('bn-BD')}</span>
+    <span class="current-price">৳${product.price.toLocaleString('bn-BD')}</span>
+  ` : `<span class="current-price">৳${product.price.toLocaleString('bn-BD')}</span>`;
 
   const productUrl = `product.html?id=${product.id}`;
   const sold = product.inStock === false;
@@ -418,7 +425,7 @@ function createProductCard(product) {
         <h4><a href="${productUrl}">${product.name}</a></h4>
         <div class="product-price">${priceHTML}</div>
         <a class="buy-now-btn" href="${productUrl}">
-          ${sold ? '<i class="fas fa-eye"></i> View Details' : '<i class="fas fa-bolt"></i> Buy Now'}
+          ${sold ? '<i class="fas fa-eye"></i> বিস্তারিত দেখুন' : '<i class="fas fa-bolt"></i> এখনই কিনুন'}
         </a>
       </div>
     </div>
@@ -474,10 +481,10 @@ function renderFeatures() {
   const grid = document.getElementById('featuresGrid');
   if (!grid) return;
   const features = [
-    { icon: "fas fa-bolt", title: "Instant Delivery", desc: "Get your products delivered within 1-10 minutes via email after purchase." },
-    { icon: "fas fa-headset", title: "24/7 Support", desc: "Our dedicated support team is available around the clock to help you." },
-    { icon: "fas fa-shield-alt", title: "Secure Payment", desc: "Pay safely with bKash, Nagad, Rocket, or major bank transfers." },
-    { icon: "fas fa-undo", title: "Money-back Guarantee", desc: "Not satisfied? Get a full refund within 24 hours of purchase." }
+    { icon: "fas fa-bolt", title: "দ্রুত ডেলিভারি", desc: "কেনার পরে ১-১০ মিনিটের মধ্যে আপনার প্রোডাক্ট ডেলিভারি পাবেন।" },
+    { icon: "fas fa-headset", title: "২৪/৭ সাপোর্ট", desc: "আমাদের সাপোর্ট টিম সারাক্ষণ আপনার পাশে আছে।" },
+    { icon: "fas fa-shield-alt", title: "নিরাপদ পেমেন্ট", desc: "EPS পেমেন্ট গেটওয়ে দিয়ে নিরাপদে অনলাইনে পেমেন্ট করুন। পেমেন্ট নিজে থেকেই কনফার্ম হবে।" },
+    { icon: "fas fa-undo", title: "মানি-ব্যাক গ্যারান্টি", desc: "সন্তুষ্ট নন? কেনার ২৪ ঘণ্টার মধ্যে পুরো টাকা ফেরত।" }
   ];
   grid.innerHTML = features.map(f => `
     <div class="feature-card">
@@ -501,7 +508,7 @@ async function renderCustomerReviews() {
     }
     const cards = screenshots.map(s => `
       <div class="review-card" onclick="openReviewImage('${s.image_url}')">
-        <img src="${s.image_url}" alt="${s.caption || 'Customer Review'}" loading="lazy">
+        <img src="${s.image_url}" alt="${s.caption || 'কাস্টমার রিভিউ'}" loading="lazy">
         ${s.caption ? `<p class="review-caption">${s.caption}</p>` : ''}
       </div>
     `).join('');
@@ -549,14 +556,14 @@ function initSearch() {
           <img src="${p.image}" alt="${p.name}">
           <div class="sr-info">
             <h4>${p.name}</h4>
-            <p>৳${p.price.toLocaleString()}${
-              p.inStock === false ? ' <span class="sr-out">Stock out</span>' : ''
+            <p>৳${p.price.toLocaleString('bn-BD')}${
+              p.inStock === false ? ' <span class="sr-out">স্টক নেই</span>' : ''
             }</p>
           </div>
         </div>
       `).join('');
     } else {
-      results.innerHTML = `<div class="search-no-results">No products found for "${query}"</div>`;
+      results.innerHTML = `<div class="search-no-results">"${query}" এর জন্য কোনো প্রোডাক্ট পাওয়া যায়নি</div>`;
     }
     results.classList.add('active');
   });
@@ -602,7 +609,7 @@ function addToCart(productId, plan = null) {
   if (!product) return;
 
   if (product.inStock === false) {
-    showToast(`${product.name} is out of stock`, 'error');
+    showToast(`${product.name} এর স্টক নেই`, 'error');
     return;
   }
 
@@ -624,7 +631,7 @@ function addToCart(productId, plan = null) {
 
   saveCart();
   updateCartUI();
-  showToast(`${product.name} added to cart!`, 'success');
+  showToast(`${product.name} কার্টে যোগ হয়েছে!`, 'success');
   // Meta Pixel - AddToCart event
   if (typeof fbq === 'function') {
     fbq('track', 'AddToCart', { content_name: product.name, content_ids: [product.id], content_type: 'product', value: plan ? plan.price : product.price, currency: 'BDT' });
@@ -659,7 +666,7 @@ function renderCartItems() {
   const subtotalEl = document.getElementById('cartSubtotal');
   if (!container) return;
   if (cart.length === 0) {
-    container.innerHTML = `<div class="cart-empty"><i class="fas fa-shopping-cart"></i><p>Your cart is empty</p></div>`;
+    container.innerHTML = `<div class="cart-empty"><i class="fas fa-shopping-cart"></i><p>আপনার কার্ট খালি</p></div>`;
     if (subtotalEl) subtotalEl.textContent = '৳0';
     return;
   }
@@ -680,7 +687,7 @@ function renderCartItems() {
         <div class="cart-item-info">
           <h4>${product.name}</h4>
           ${variant}
-          <div class="cart-item-price">৳${unitPrice.toLocaleString()}</div>
+          <div class="cart-item-price">৳${unitPrice.toLocaleString('bn-BD')}</div>
           <div class="cart-item-controls">
             <button class="qty-btn" onclick="updateQty('${key}', -1)"><i class="fas fa-minus"></i></button>
             <span class="cart-item-qty">${item.qty}</span>
@@ -691,7 +698,7 @@ function renderCartItems() {
       </div>
     `;
   }).join('');
-  if (subtotalEl) subtotalEl.textContent = `৳${subtotal.toLocaleString()}`;
+  if (subtotalEl) subtotalEl.textContent = `৳${subtotal.toLocaleString('bn-BD')}`;
 }
 
 // ============ Scroll Effects ============
@@ -738,7 +745,7 @@ function showToast(message, type = 'success') {
 
 // ============ Checkout ============
 function goToCheckout() {
-  if (cart.length === 0) { showToast('Your cart is empty!', 'error'); return; }
+  if (cart.length === 0) { showToast('আপনার কার্ট খালি!', 'error'); return; }
   closeCart();
   window.location.href = 'checkout.html';
 }
@@ -757,7 +764,7 @@ function buyNow(productId, plan = null) {
   if (!product) return;
 
   if (product.inStock === false) {
-    showToast(`${product.name} is out of stock`, 'error');
+    showToast(`${product.name} এর স্টক নেই`, 'error');
     return;
   }
 

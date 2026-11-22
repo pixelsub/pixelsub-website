@@ -5,7 +5,8 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "dev": "node server.js"
+    "dev": "node server.js",
+    "seed:logos": "node scripts/seed-logo-products.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
