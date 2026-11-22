@@ -517,7 +517,8 @@ function initProductForm() {
       showFirst: document.getElementById('pShowFirst').checked,
       inStock: document.getElementById('pInStock').checked,
       deliveryType: document.getElementById('pDeliveryType').value,
-      botProductKey: document.getElementById('pBotKey').value.trim()
+      botProductKey: document.getElementById('pBotKey').value.trim(),
+      deviceSelect: document.getElementById('pDeviceSelect').checked
     };
 
     const plans = collectPlans();
@@ -611,6 +612,7 @@ async function editProduct(id) {
   document.getElementById('pInStock').checked = product.inStock !== false;
   document.getElementById('pDeliveryType').value = product.deliveryType === 'personal' ? 'personal' : 'shared';
   document.getElementById('pBotKey').value = product.botProductKey || '';
+  document.getElementById('pDeviceSelect').checked = product.deviceSelect === true;
 
   document.getElementById('productFormTitle').textContent = 'Edit Product';
   document.getElementById('productFormBtn').innerHTML = '<i class="fas fa-save"></i> Update Product';
@@ -886,7 +888,7 @@ function renderOrders() {
 
   tbody.innerHTML = orders.map(o => {
       const items = typeof o.items === 'string' ? JSON.parse(o.items) : o.items;
-      const itemNames = items ? items.map(i => `${i.name} x${i.qty}`).join(', ') : '';
+      const itemNames = items ? items.map(i => `${i.name}${i.device ? ' (' + i.device + ')' : ''} x${i.qty}`).join(', ') : '';
       const date = new Date(o.created_at).toLocaleDateString('en-GB', { day:'2-digit', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit' });
       const statusColors = { pending: '#f39c12', confirmed: '#27ae60', delivered: '#3498db', cancelled: '#c0392b' };
       const statusColor = statusColors[o.status] || '#999';
@@ -954,7 +956,7 @@ function deliveryCell(o) {
   return orderItems(o).map((it, i) => {
     const d = delivery[i] || {};
     const type = it.deliveryType === 'personal' ? 'Bot' : 'Manual';
-    const head = `<strong>${esc(it.name)}</strong> <span style="font-size:0.7rem;color:#888;">(${type})</span>`;
+    const head = `<strong>${esc(it.name)}</strong> <span style="font-size:0.7rem;color:#888;">(${type}${it.device ? ' · ' + esc(it.device) : ''})</span>`;
     if (d.status === 'delivered') {
       return `<div style="margin-bottom:8px;">${head} <span style="color:#27ae60;">✓ delivered${d.by ? ' by ' + esc(d.by) : ''}</span>
         <pre style="white-space:pre-wrap;margin:4px 0 0;font-size:0.75rem;background:#f6f7f9;padding:6px;border-radius:6px;max-height:90px;overflow:auto;">${esc(d.text || '')}</pre></div>`;

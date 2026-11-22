@@ -70,32 +70,6 @@
       <div class="checkout-grid" id="checkoutGrid">
 
         <div>
-          <div class="checkout-card" style="margin-bottom: 20px;">
-            <div class="checkout-card-header">
-              <h2><i class="fas fa-user"></i> Your Details</h2>
-            </div>
-            <div class="checkout-card-body">
-              <form class="co-form" id="checkoutForm" onsubmit="placeOrder(); return false;">
-                <div class="form-group">
-                  <label for="coName">পুরো নাম *</label>
-                  <input type="text" id="coName" required autocomplete="name" placeholder="আপনার নাম">
-                </div>
-                <div class="form-group">
-                  <label for="coEmail">ইমেইল ঠিকানা *</label>
-                  <input type="email" id="coEmail" required autocomplete="email" placeholder="you@example.com">
-                </div>
-                <div class="form-group">
-                  <label for="coPhone">ফোন নম্বর (হোয়াটসঅ্যাপ) *</label>
-                  <input type="tel" id="coPhone" required autocomplete="tel" placeholder="01XXXXXXXXX">
-                </div>
-                <div class="form-group" style="margin-bottom:0;">
-                  <label for="coNote">নোট (ঐচ্ছিক)</label>
-                  <textarea id="coNote" placeholder="আমাদের কিছু জানানোর থাকলে লিখুন"></textarea>
-                </div>
-              </form>
-            </div>
-          </div>
-
           <div class="checkout-card">
             <div class="checkout-card-header">
               <h2><i class="fas fa-credit-card"></i> Payment</h2>
@@ -203,6 +177,17 @@
         }
       } catch (e) {}
 
+      // Ordering needs an account: send guests to sign in, then straight back
+      // here (the cart stays in localStorage). The server takes the name and
+      // email from the account, so there is nothing to fill in.
+      try {
+        const me = await fetch('/api/account/me').then(r => r.ok ? r.json() : {});
+        if (!me.customer && cart.length > 0) {
+          location.replace('/login.html?next=/checkout.html&reason=checkout');
+          return;
+        }
+      } catch (e) {}
+
       if (cart.length === 0) {
         document.getElementById('checkoutGrid').style.display = 'none';
         document.getElementById('emptyCart').style.display = 'block';
@@ -222,7 +207,11 @@
         if (!product) return '';
         const itemPrice = unitPriceFor(item, product);
         subtotal += itemPrice * item.qty;
-        const planLabel = item.label ? `<br><span class="oi-meta">${esc(item.label)}</span>` : '';
+        // This page doesn't load script.js, so it carries its own device names.
+        const DEVICE_LABELS = { android: 'Android phone', iphone: 'iPhone', windows: 'Windows PC', mac: 'MacBook' };
+        const deviceName = item.device ? (DEVICE_LABELS[item.device] || item.device) : '';
+        const planText = [item.label, deviceName].filter(Boolean).join(' · ');
+        const planLabel = planText ? `<br><span class="oi-meta">${esc(planText)}</span>` : '';
         const how = product.deliveryType === 'personal'
           ? '<span class="co-tag co-tag-auto"><i class="fas fa-bolt"></i> তাৎক্ষণিক</span>'
           : '<span class="co-tag"><i class="fas fa-user-clock"></i> টিম ডেলিভারি দেবে</span>';
@@ -248,16 +237,6 @@
     }
 
     async function placeOrder() {
-      const name = document.getElementById('coName').value.trim();
-      const email = document.getElementById('coEmail').value.trim();
-      const phone = document.getElementById('coPhone').value.trim();
-      const note = document.getElementById('coNote').value.trim();
-
-      if (!name || !email || !phone) {
-        showToast('অনুগ্রহ করে নাম, ইমেইল ও ফোন নম্বর দিন', 'error');
-        return;
-      }
-
       const btn = document.getElementById('placeOrderBtn');
       btn.disabled = true;
       btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Redirecting to EPS...';
@@ -266,7 +245,7 @@
       const items = cart.map(item => {
         const product = products.find(p => p.id === item.id);
         if (!product) return null;
-        return { productId: product.id, qty: item.qty, planId: item.planId ?? null };
+        return { productId: product.id, qty: item.qty, planId: item.planId ?? null, device: item.device || null };
       }).filter(Boolean);
 
       if (items.length === 0) {
@@ -279,10 +258,15 @@
         const res = await fetch('/api/orders', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ customerName: name, customerEmail: email, customerPhone: phone, note, items })
+          // Name and email come from the signed-in account on the server.
+          body: JSON.stringify({ items })
         });
         const data = await res.json().catch(() => ({}));
 
+        if (res.status === 401 && data.needLogin) {
+          location.href = '/login.html?next=/checkout.html&reason=checkout';
+          return;
+        }
         if (res.ok && data.redirectUrl) {
           // The cart is kept until the payment is confirmed, so a cancelled
           // payment does not lose it. order-status.html clears it on success.

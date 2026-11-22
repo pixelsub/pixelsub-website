@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex">
+  <title>My Account — PixelSub</title>
+  <link rel="icon" type="image/png" href="favicon.png?v=3">
+  <link rel="apple-touch-icon" href="favicon.png?v=3">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="theme.css">
+</head>
+<body>
+  <header class="header" id="header">
+    <div class="container header-inner">
+      <div class="header-left">
+        <a href="index.html" class="logo">
+          <div class="logo-icon logo-icon-image"><img src="logo.png" alt="PixelSub"></div>
+          <span>PixelSub</span>
+        </a>
+      </div>
+      <div class="header-actions">
+        <a href="index.html" class="login-btn"><i class="fas fa-arrow-left"></i> Back to Shop</a>
+      </div>
+    </div>
+  </header>
+
+  <section class="checkout-page">
+    <div class="container info-wrap">
+      <div class="info-card acct-head">
+        <div>
+          <h1>My Account</h1>
+          <p class="acct-who" id="acctWho">…</p>
+        </div>
+        <button type="button" class="acct-logout" id="logoutBtn"><i class="fas fa-right-from-bracket"></i> Sign out</button>
+      </div>
+
+      <div class="info-card" style="margin-top:18px;">
+        <div class="acct-orders-head">
+          <h2 style="margin:0;">My Orders</h2>
+          <div class="tabs acct-tabs" id="orderTabs" role="tablist" aria-label="Order filter">
+            <button type="button" class="tab active" data-f="all">All</button>
+            <button type="button" class="tab" data-f="active">In Progress</button>
+            <button type="button" class="tab" data-f="delivered">Delivered</button>
+          </div>
+        </div>
+        <div id="ordersList"><p class="acct-empty">লোড হচ্ছে…</p></div>
+      </div>
+    </div>
+  </section>
+
+  <script>
+    const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const fmtDate = d => d ? new Date(d).toLocaleString('bn-BD', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '';
+    let orders = [];
+    let filter = 'all';
+    let timer = null;
+
+    // Where the order is: 0 placed, 1 paid, 2 preparing, 3 delivered.
+    function stage(o) {
+      if (o.status === 'delivered') return 3;
+      if (o.paymentStatus === 'paid') return o.items.some(i => i.delivered) ? 2 : 1;
+      return 0;
+    }
+    const failed = o => o.status === 'cancelled' || ['failed', 'mismatch'].includes(o.paymentStatus);
+    const inProgress = o => !failed(o) && o.status !== 'delivered';
+
+    function tracking(o) {
+      if (failed(o)) {
+        const why = o.paymentStatus === 'mismatch'
+          ? 'পেমেন্টের পরিমাণ মেলেনি — অর্ডার নম্বর দিয়ে সাপোর্টে যোগাযোগ করুন।'
+          : 'পেমেন্ট সম্পন্ন হয়নি, তাই অর্ডারটি বাতিল হয়েছে। কোনো টাকা কাটা হয়নি।';
+        return `<div class="trk-failed"><i class="fas fa-circle-xmark"></i> ${why}</div>`;
+      }
+      const s = stage(o);
+      const steps = [
+        ['fa-receipt', 'Order Placed', fmtDate(o.createdAt)],
+        ['fa-credit-card', 'Payment Confirmed', s >= 1 ? fmtDate(o.paidAt) : 'পেমেন্টের অপেক্ষায়'],
+        ['fa-box-open', 'Preparing', s === 1 || s === 2 ? 'প্রস্তুত হচ্ছে' : ''],
+        ['fa-circle-check', 'Delivered', s === 3 ? fmtDate(o.items.map(i => i.deliveredAt).filter(Boolean).sort().pop()) : '']
+      ];
+      return `<ol class="trk">${steps.map(([icon, label, sub], i) => `
+        <li class="trk-step ${i < s || s === 3 ? 'done' : i === s ? 'current' : ''}">
+          <span class="trk-dot"><i class="fas ${icon}"></i></span>
+          <span class="trk-label">${label}</span>
+          ${sub ? `<span class="trk-sub">${esc(sub)}</span>` : ''}
+        </li>`).join('')}</ol>`;
+    }
+
+    function itemRow(o, it) {
+      let state;
+      if (it.delivered) state = '<span class="os-pill os-pill-ok"><i class="fas fa-check"></i> Delivered</span>';
+      else if (failed(o)) state = '<span class="os-pill acct-bad">Cancelled</span>';
+      else if (o.paymentStatus !== 'paid') state = '<span class="os-pill os-pill-wait">Awaiting payment</span>';
+      else state = it.type === 'personal'
+        ? '<span class="os-pill os-pill-wait"><i class="fas fa-bolt"></i> Preparing</span>'
+        : '<span class="os-pill os-pill-wait"><i class="fas fa-user-clock"></i> Team preparing</span>';
+      const details = it.delivered && it.delivery ? `
+        <div class="os-delivery">
+          <div class="os-delivery-head"><span>Your Product Details</span>
+            <button type="button" class="os-copy" data-copy="${esc(it.delivery)}"><i class="far fa-copy"></i> Copy</button></div>
+          <pre>${esc(it.delivery)}</pre>
+        </div>` : '';
+      return `<li><div class="os-item-top"><div><strong>${esc(it.name)}</strong>${it.plan ? `<span class="os-meta"> · ${esc(it.plan)}</span>` : ''}${it.device ? `<span class="os-meta"> · ${esc(it.device)}</span>` : ''}<span class="os-meta"> × ${it.qty}</span></div>${state}</div>${details}</li>`;
+    }
+
+    function render() {
+      const list = document.getElementById('ordersList');
+      if (!orders.length) {
+        list.innerHTML = '<p class="acct-empty">এখনো কোনো অর্ডার নেই। লগইন থাকা অবস্থায় যে অর্ডার করবেন, সেগুলো এখানে দেখাবে।</p><a href="index.html#all-products" class="os-btn" style="margin-top:12px;">Browse Products</a>';
+        return;
+      }
+      const shown = orders.filter(o => filter === 'all' || (filter === 'active' ? inProgress(o) : o.status === 'delivered'));
+      if (!shown.length) {
+        list.innerHTML = `<p class="acct-empty">${filter === 'active' ? 'চলমান কোনো অর্ডার নেই।' : 'এখনো কোনো অর্ডার ডেলিভারি হয়নি।'}</p>`;
+        return;
+      }
+      list.innerHTML = shown.map(o => `
+        <div class="acct-order">
+          <div class="acct-order-top">
+            <strong>Order #${o.id}</strong>
+            <span class="acct-order-total">৳${Number(o.total).toLocaleString('bn-BD')}</span>
+          </div>
+          ${tracking(o)}
+          <ul class="os-items">${o.items.map(it => itemRow(o, it)).join('')}</ul>
+          ${o.paymentStatus === 'paid' && o.status !== 'delivered'
+            ? '<p class="acct-note">পণ্য প্রস্তুত হলে এখানে নিজে থেকেই দেখাবে — পেজটি আপডেট হতে থাকবে।</p>' : ''}
+        </div>`).join('');
+    }
+
+    async function loadOrders() {
+      orders = await fetch('/api/account/orders').then(r => r.ok ? r.json() : []).catch(() => orders);
+      render();
+      // Keep checking while something is still on its way.
+      clearTimeout(timer);
+      if (orders.some(inProgress)) timer = setTimeout(loadOrders, 15000);
+    }
+
+    async function load() {
+      const me = await fetch('/api/account/me').then(r => r.json()).catch(() => ({}));
+      if (!me.customer) { location.replace('/login.html?next=/account.html'); return; }
+      document.getElementById('acctWho').textContent = `${me.customer.name} · ${me.customer.email}`;
+      loadOrders();
+    }
+
+    document.getElementById('orderTabs').addEventListener('click', e => {
+      const b = e.target.closest('.tab');
+      if (!b) return;
+      filter = b.dataset.f;
+      document.querySelectorAll('#orderTabs .tab').forEach(t => t.classList.toggle('active', t === b));
+      render();
+    });
+
+    document.addEventListener('click', e => {
+      const btn = e.target.closest('.os-copy');
+      if (!btn) return;
+      navigator.clipboard.writeText(btn.dataset.copy).then(() => {
+        btn.innerHTML = '<i class="fas fa-check"></i> Copied';
+        setTimeout(() => { btn.innerHTML = '<i class="far fa-copy"></i> Copy'; }, 1500);
+      });
+    });
+
+    document.getElementById('logoutBtn').addEventListener('click', async () => {
+      await fetch('/api/account/logout', { method: 'POST' }).catch(() => {});
+      location.href = 'index.html';
+    });
+
+    load();
+  </script></body>
+</html>

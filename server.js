@@ -222,6 +222,10 @@ async function initDB() {
       ALTER TABLE products ADD COLUMN IF NOT EXISTS delivery_type VARCHAR(20) DEFAULT 'shared';
       ALTER TABLE products ADD COLUMN IF NOT EXISTS bot_product_key VARCHAR(255) DEFAULT '';
 
+      -- Ask the customer which device they'll use (e.g. CapCut). Shared plans
+      -- allow phones only; personal plans allow phones and computers.
+      ALTER TABLE products ADD COLUMN IF NOT EXISTS device_select BOOLEAN DEFAULT false;
+
       -- Online payment (EPS) and delivery tracking. Old manual-payment columns
       -- (transaction_id, sender_number) stay so historic orders keep their data.
       ALTER TABLE orders ADD COLUMN IF NOT EXISTS payment_status VARCHAR(20) DEFAULT 'unpaid';
@@ -230,6 +234,18 @@ async function initDB() {
       ALTER TABLE orders ADD COLUMN IF NOT EXISTS access_token VARCHAR(100);
       ALTER TABLE orders ADD COLUMN IF NOT EXISTS delivery JSONB DEFAULT '[]'::jsonb;
       ALTER TABLE orders ADD COLUMN IF NOT EXISTS paid_at TIMESTAMP;
+
+      -- Customer accounts (email/password or Google). password_hash is empty
+      -- for Google-only accounts.
+      CREATE TABLE IF NOT EXISTS customers (
+        id SERIAL PRIMARY KEY,
+        name VARCHAR(255) NOT NULL DEFAULT '',
+        email VARCHAR(255) NOT NULL UNIQUE,
+        password_hash VARCHAR(255) DEFAULT '',
+        google_id VARCHAR(100),
+        created_at TIMESTAMP DEFAULT NOW()
+      );
+      ALTER TABLE orders ADD COLUMN IF NOT EXISTS customer_id INTEGER;
       -- Orders placed before EPS were confirmed by hand; do not show them as unpaid.
       UPDATE orders SET payment_status = 'paid' WHERE payment_status IS NULL OR (payment_status = 'unpaid' AND merchant_txn_id IS NULL);
 
@@ -416,13 +432,245 @@ app.get('/api/auth-check', (req, res) => {
   res.json({ authenticated: !!(req.session && req.session.isAdmin) });
 });
 
+// ===== CUSTOMER ACCOUNTS =====
+// Email + password, or "Continue with Google" (enabled when GOOGLE_CLIENT_ID and
+// GOOGLE_CLIENT_SECRET are set). The customer id lives in the same session cookie
+// as the admin flag; the two never grant each other anything.
+const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID || '';
+const GOOGLE_CLIENT_SECRET = process.env.GOOGLE_CLIENT_SECRET || '';
+const GOOGLE_ENABLED = !!(GOOGLE_CLIENT_ID && GOOGLE_CLIENT_SECRET);
+
+const accountLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 20,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many attempts. Please try again in 15 minutes.' }
+});
+
+const publicCustomer = c => ({ id: c.id, name: c.name, email: c.email, hasPassword: !!c.password_hash, google: !!c.google_id });
+
+// New session id on sign-in so a cookie planted before login can't be reused.
+function signInCustomer(req, customerId) {
+  return new Promise((resolve, reject) => {
+    const wasAdmin = !!req.session.isAdmin;
+    req.session.regenerate(err => {
+      if (err) return reject(err);
+      req.session.customerId = customerId;
+      if (wasAdmin) req.session.isAdmin = true;
+      req.session.save(e => (e ? reject(e) : resolve()));
+    });
+  });
+}
+
+app.get('/api/account/config', (req, res) => {
+  res.json({ google: GOOGLE_ENABLED });
+});
+
+app.post('/api/account/register', accountLimiter, async (req, res) => {
+  try {
+    const name = String(req.body.name || '').trim().slice(0, 255);
+    const email = String(req.body.email || '').trim().toLowerCase().slice(0, 255);
+    const password = String(req.body.password || '');
+    if (!name) return res.status(400).json({ error: 'Please enter your name.' });
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return res.status(400).json({ error: 'Please enter a valid email address.' });
+    if (password.length < 8) return res.status(400).json({ error: 'Password must be at least 8 characters.' });
+
+    const exists = await pool.query('SELECT id FROM customers WHERE email = $1', [email]);
+    if (exists.rows.length > 0) return res.status(409).json({ error: 'An account with this email already exists. Please sign in.' });
+
+    const hash = await bcrypt.hash(password, 10);
+    const created = await pool.query(
+      'INSERT INTO customers (name, email, password_hash) VALUES ($1,$2,$3) RETURNING *',
+      [name, email, hash]
+    );
+    await signInCustomer(req, created.rows[0].id);
+    res.json(publicCustomer(created.rows[0]));
+  } catch (e) {
+    console.error('Register failed:', e.message);
+    res.status(500).json({ error: 'Could not create the account. Please try again.' });
+  }
+});
+
+app.post('/api/account/login', accountLimiter, async (req, res) => {
+  try {
+    const email = String(req.body.email || '').trim().toLowerCase();
+    const password = String(req.body.password || '');
+    const found = await pool.query('SELECT * FROM customers WHERE email = $1', [email]);
+    const c = found.rows[0];
+    // Same message for "no such account" and "wrong password".
+    if (!c || !c.password_hash || !(await bcrypt.compare(password, c.password_hash))) {
+      const googleOnly = c && !c.password_hash && c.google_id;
+      return res.status(401).json({ error: googleOnly ? 'This account uses Google. Please continue with Google.' : 'Incorrect email or password.' });
+    }
+    await signInCustomer(req, c.id);
+    res.json(publicCustomer(c));
+  } catch (e) {
+    console.error('Login failed:', e.message);
+    res.status(500).json({ error: 'Could not sign in. Please try again.' });
+  }
+});
+
+app.post('/api/account/logout', (req, res) => {
+  delete req.session.customerId;
+  res.json({ success: true });
+});
+
+app.get('/api/account/me', async (req, res) => {
+  try {
+    if (!req.session.customerId) return res.json({ customer: null });
+    const found = await pool.query('SELECT * FROM customers WHERE id = $1', [req.session.customerId]);
+    res.json({ customer: found.rows[0] ? publicCustomer(found.rows[0]) : null });
+  } catch (e) { res.status(500).json({ error: 'Could not load account.' }); }
+});
+
+// Only orders placed while signed in to this account. Matching by email alone
+// would let anyone who registers with someone else's email read their deliveries.
+app.get('/api/account/orders', async (req, res) => {
+  try {
+    if (!req.session.customerId) return res.status(401).json({ error: 'Please sign in.' });
+    const load = () => pool.query(
+      'SELECT id, items, delivery, total, status, payment_status, created_at, paid_at, access_token FROM orders WHERE customer_id = $1 ORDER BY created_at DESC',
+      [req.session.customerId]
+    );
+    let result = await load();
+
+    // Catch up recent unpaid orders with EPS (customer may have closed the tab
+    // before returning from the payment page), same as the order status page.
+    const recentUnpaid = result.rows.filter(o =>
+      o.payment_status === 'unpaid' && Date.now() - new Date(o.created_at).getTime() < 3 * 60 * 60 * 1000);
+    if (recentUnpaid.length) {
+      for (const o of recentUnpaid.slice(0, 5)) await settleOrderPayment(o.id, req).catch(() => {});
+      result = await load();
+    }
+
+    res.json(result.rows.map(o => {
+      const items = asArray(o.items);
+      const delivery = asArray(o.delivery);
+      const paid = o.payment_status === 'paid';
+      return {
+        id: o.id,
+        total: parseFloat(o.total),
+        status: o.status,
+        paymentStatus: o.payment_status,
+        createdAt: o.created_at,
+        paidAt: o.paid_at,
+        items: items.map((it, i) => {
+          const d = delivery[i] || {};
+          const delivered = d.status === 'delivered';
+          return {
+            name: it.name, plan: it.plan, qty: it.qty, device: it.device ? (DEVICES[it.device]?.label || it.device) : null,
+            type: it.deliveryType || 'shared',
+            delivered,
+            deliveredAt: delivered ? (d.at || null) : null,
+            // Account details only on a paid order — the customer's own data.
+            delivery: paid && delivered ? (d.text || '') : ''
+          };
+        }),
+        link: o.access_token ? `/order-status.html?id=${o.id}&t=${encodeURIComponent(o.access_token)}` : null
+      };
+    }));
+  } catch (e) {
+    console.error('Account orders failed:', e.message);
+    res.status(500).json({ error: 'Could not load orders.' });
+  }
+});
+
+// --- Google sign-in (OAuth 2.0 authorization code flow) ---
+function googleRedirectUri(req) {
+  return `${(process.env.SITE_URL || `${req.protocol}://${req.get('host')}`).replace(/\/+$/, '')}/auth/google/callback`;
+}
+
+app.get('/auth/google', (req, res) => {
+  if (!GOOGLE_ENABLED) return res.redirect('/login.html?error=google_off');
+  const state = crypto.randomBytes(16).toString('hex');
+  req.session.googleState = state;
+  const params = new URLSearchParams({
+    client_id: GOOGLE_CLIENT_ID,
+    redirect_uri: googleRedirectUri(req),
+    response_type: 'code',
+    scope: 'openid email profile',
+    state,
+    prompt: 'select_account'
+  });
+  res.redirect(`https://accounts.google.com/o/oauth2/v2/auth?${params}`);
+});
+
+app.get('/auth/google/callback', async (req, res) => {
+  const fail = code => res.redirect(`/login.html?error=${code}`);
+  try {
+    const expected = req.session.googleState;
+    delete req.session.googleState;
+    if (!GOOGLE_ENABLED || !req.query.code || !expected || req.query.state !== expected) return fail('google');
+
+    const tokenRes = await fetch('https://oauth2.googleapis.com/token', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        code: String(req.query.code),
+        client_id: GOOGLE_CLIENT_ID,
+        client_secret: GOOGLE_CLIENT_SECRET,
+        redirect_uri: googleRedirectUri(req),
+        grant_type: 'authorization_code'
+      }),
+      signal: AbortSignal.timeout(15000)
+    });
+    const tokens = await tokenRes.json();
+    if (!tokenRes.ok || !tokens.access_token) return fail('google');
+
+    const infoRes = await fetch('https://openidconnect.googleapis.com/v1/userinfo', {
+      headers: { Authorization: `Bearer ${tokens.access_token}` },
+      signal: AbortSignal.timeout(15000)
+    });
+    const info = await infoRes.json();
+    if (!infoRes.ok || !info.sub || !info.email || info.email_verified === false) return fail('google');
+
+    const email = String(info.email).toLowerCase();
+    let found = await pool.query('SELECT * FROM customers WHERE google_id = $1', [info.sub]);
+    let customer = found.rows[0];
+    if (!customer) {
+      // Google has verified the email, so it is safe to attach to an existing account.
+      found = await pool.query('SELECT * FROM customers WHERE email = $1', [email]);
+      if (found.rows[0]) {
+        customer = (await pool.query('UPDATE customers SET google_id = $1 WHERE id = $2 RETURNING *', [info.sub, found.rows[0].id])).rows[0];
+      } else {
+        customer = (await pool.query(
+          'INSERT INTO customers (name, email, google_id) VALUES ($1,$2,$3) RETURNING *',
+          [String(info.name || email.split('@')[0]).slice(0, 255), email, info.sub]
+        )).rows[0];
+      }
+    }
+    await signInCustomer(req, customer.id);
+    res.redirect('/account.html');
+  } catch (e) {
+    console.error('Google sign-in failed:', e.message);
+    fail('google');
+  }
+});
+
 // ===== Row mappers =====
 const DELIVERY_TYPES = ['shared', 'personal'];
+
+// Devices a customer can pick on "device select" products. Shared plans are
+// phone-only; personal plans allow computers too. Keep in sync with script.js.
+const DEVICES = {
+  android: { label: 'Android phone', mobile: true },
+  iphone: { label: 'iPhone', mobile: true },
+  windows: { label: 'Windows PC', mobile: false },
+  mac: { label: 'MacBook', mobile: false }
+};
+
+// A plan is "shared" when its package name says so (e.g. "Shared", "শেয়ার্ড").
+function planAccess(plan) {
+  const text = plan ? `${plan.package_type || plan.packageType || ''} ${plan.validity || ''}` : '';
+  return /shared|শেয়ার্ড/i.test(text) ? 'shared' : 'personal';
+}
 
 function mapProduct(row, req) {
   const isAdmin = !!(req && req.session && req.session.isAdmin);
   return {
     deliveryType: row.delivery_type === 'personal' ? 'personal' : 'shared',
+    deviceSelect: row.device_select === true,
     // The bot's own product identifier is only useful to the admin.
     ...(isAdmin ? { botProductKey: row.bot_product_key || '' } : {}),
     id: row.id, name: row.name, category: row.category,
@@ -502,10 +750,10 @@ app.get('/api/products/:id', async (req, res) => {
 
 app.post('/api/products', requireAuth, async (req, res) => {
   try {
-    const { name, category, price, originalPrice, image, badge, description, featured, bestSeller, showFirst, inStock, deliveryType, botProductKey } = req.body;
+    const { name, category, price, originalPrice, image, badge, description, featured, bestSeller, showFirst, inStock, deliveryType, botProductKey, deviceSelect } = req.body;
     const result = await pool.query(
-      'INSERT INTO products (name, category, price, original_price, image, badge, description, featured, best_seller, show_first, in_stock, delivery_type, bot_product_key) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING *',
-      [name || 'Untitled', category || 'software', price || 0, originalPrice || null, image || '', badge || null, description || '', featured || false, bestSeller || false, showFirst || false, inStock !== false, DELIVERY_TYPES.includes(deliveryType) ? deliveryType : 'shared', String(botProductKey || '').trim().slice(0, 255)]
+      'INSERT INTO products (name, category, price, original_price, image, badge, description, featured, best_seller, show_first, in_stock, delivery_type, bot_product_key, device_select) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING *',
+      [name || 'Untitled', category || 'software', price || 0, originalPrice || null, image || '', badge || null, description || '', featured || false, bestSeller || false, showFirst || false, inStock !== false, DELIVERY_TYPES.includes(deliveryType) ? deliveryType : 'shared', String(botProductKey || '').trim().slice(0, 255), deviceSelect === true]
     );
     const row = result.rows[0];
     res.json(mapProduct(row, req));
@@ -514,10 +762,10 @@ app.post('/api/products', requireAuth, async (req, res) => {
 
 app.put('/api/products/:id', requireAuth, async (req, res) => {
   try {
-    const { name, category, price, originalPrice, image, badge, description, featured, bestSeller, showFirst, inStock, deliveryType, botProductKey } = req.body;
+    const { name, category, price, originalPrice, image, badge, description, featured, bestSeller, showFirst, inStock, deliveryType, botProductKey, deviceSelect } = req.body;
     const result = await pool.query(
-      'UPDATE products SET name=$1, category=$2, price=$3, original_price=$4, image=$5, badge=$6, description=$7, featured=$8, best_seller=$9, show_first=$10, in_stock=$11, delivery_type=$12, bot_product_key=$13 WHERE id=$14 RETURNING *',
-      [name, category, parseFloat(price) || 0, originalPrice ? parseFloat(originalPrice) : null, image, badge || null, description, featured || false, bestSeller || false, showFirst || false, inStock !== false, DELIVERY_TYPES.includes(deliveryType) ? deliveryType : 'shared', String(botProductKey || '').trim().slice(0, 255), req.params.id]
+      'UPDATE products SET name=$1, category=$2, price=$3, original_price=$4, image=$5, badge=$6, description=$7, featured=$8, best_seller=$9, show_first=$10, in_stock=$11, delivery_type=$12, bot_product_key=$13, device_select=$14 WHERE id=$15 RETURNING *',
+      [name, category, parseFloat(price) || 0, originalPrice ? parseFloat(originalPrice) : null, image, badge || null, description, featured || false, bestSeller || false, showFirst || false, inStock !== false, DELIVERY_TYPES.includes(deliveryType) ? deliveryType : 'shared', String(botProductKey || '').trim().slice(0, 255), deviceSelect === true, req.params.id]
     );
     if (result.rows.length === 0) return res.status(404).json({ error: 'Not found' });
     res.json(mapProduct(result.rows[0], req));
@@ -815,22 +1063,23 @@ function tokenMatches(expected, given) {
 
 app.post('/api/orders', orderLimiter, async (req, res) => {
   try {
-    const { customerName, customerEmail, customerPhone, note, items } = req.body;
+    // Orders require a customer account, so every order shows under My Account.
+    if (!req.session || !req.session.customerId) {
+      return res.status(401).json({ error: 'Please sign in to place an order.', needLogin: true });
+    }
 
-    // --- Validate customer details ---
-    const name = String(customerName || '').trim();
-    const email = String(customerEmail || '').trim();
+    const { customerPhone, note, items } = req.body;
+
+    // --- Customer details come from the signed-in account ---
+    const account = (await pool.query('SELECT name, email FROM customers WHERE id = $1', [req.session.customerId])).rows[0];
+    if (!account) {
+      delete req.session.customerId;
+      return res.status(401).json({ error: 'Please sign in to place an order.', needLogin: true });
+    }
+    const email = account.email;
+    const name = String(account.name || '').trim() || email.split('@')[0];
+    // Phone is optional now that checkout has no details form.
     const phone = String(customerPhone || '').trim();
-
-    if (!name || !email || !phone) {
-      return res.status(400).json({ error: 'Name, email and phone are required.' });
-    }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      return res.status(400).json({ error: 'Please enter a valid email address.' });
-    }
-    if (phone.replace(/[^0-9]/g, '').length < 10) {
-      return res.status(400).json({ error: 'Please enter a valid phone number.' });
-    }
     if (!Array.isArray(items) || items.length === 0) {
       return res.status(400).json({ error: 'Your cart is empty.' });
     }
@@ -848,7 +1097,7 @@ app.post('/api/orders', orderLimiter, async (req, res) => {
     }
 
     const lookup = await pool.query(
-      'SELECT id, name, price, in_stock, delivery_type, bot_product_key FROM products WHERE id = ANY($1::int[]) AND active = true',
+      'SELECT id, name, price, in_stock, delivery_type, bot_product_key, device_select FROM products WHERE id = ANY($1::int[]) AND active = true',
       [ids]
     );
     const priceMap = new Map(lookup.rows.map(r => [r.id, r]));
@@ -901,6 +1150,19 @@ app.post('/api/orders', orderLimiter, async (req, res) => {
         unitPrice = parseFloat(product.price);
       }
 
+      // Device choice, only for products that ask for it (e.g. CapCut).
+      let device = null;
+      if (product.device_select) {
+        device = Object.prototype.hasOwnProperty.call(DEVICES, item.device) ? item.device : null;
+        if (!device) {
+          return res.status(400).json({ error: `Please choose your device for ${product.name}.` });
+        }
+        const plan = Number.isInteger(planId) ? planMap.get(planId) : null;
+        if (planAccess(plan) === 'shared' && !DEVICES[device].mobile) {
+          return res.status(400).json({ error: `Shared ${product.name} works on phones only. Choose Android or iPhone.` });
+        }
+      }
+
       total += unitPrice * qty;
       pricedItems.push({
         productId, name: product.name, qty,
@@ -910,7 +1172,8 @@ app.post('/api/orders', orderLimiter, async (req, res) => {
         // Snapshot at order time so later edits to the product cannot change how
         // an already-paid order gets delivered.
         deliveryType: product.delivery_type === 'personal' ? 'personal' : 'shared',
-        botProductKey: product.bot_product_key || ''
+        botProductKey: product.bot_product_key || '',
+        device
       });
     }
 
@@ -926,12 +1189,13 @@ app.post('/api/orders', orderLimiter, async (req, res) => {
 
     const inserted = await pool.query(
       `INSERT INTO orders (customer_name, customer_email, customer_phone, note, payment_method,
-         items, total, status, payment_status, merchant_txn_id, access_token, delivery)
-       VALUES ($1,$2,$3,$4,'eps',$5,$6,'pending','unpaid',$7,$8,$9) RETURNING id`,
+         items, total, status, payment_status, merchant_txn_id, access_token, delivery, customer_id)
+       VALUES ($1,$2,$3,$4,'eps',$5,$6,'pending','unpaid',$7,$8,$9,$10) RETURNING id`,
       [
         name.slice(0, 255), email.slice(0, 255), phone.slice(0, 50),
         String(note || '').slice(0, 1000), JSON.stringify(pricedItems), total,
-        merchantTxnId, accessToken, JSON.stringify(delivery)
+        merchantTxnId, accessToken, JSON.stringify(delivery),
+        req.session.customerId
       ]
     );
     const orderId = inserted.rows[0].id;
@@ -1045,7 +1309,7 @@ async function fulfillOrder(orderId) {
         try {
           const text = await bot.deliver(cfg, {
             orderId, itemIndex: i, productId: it.productId, productName: it.name,
-            productKey: it.botProductKey, plan: it.plan, quantity: it.qty, amount: it.lineTotal,
+            productKey: it.botProductKey, plan: it.plan, quantity: it.qty, amount: it.lineTotal, device: it.device || '',
             customer: { name: order.customer_name, email: order.customer_email, phone: order.customer_phone }
           });
           delivery[i] = { ...delivery[i], status: 'delivered', text, error: '', by: 'bot', at: new Date().toISOString() };
@@ -1128,7 +1392,7 @@ app.get('/api/order-status/:id', statusLimiter, async (req, res) => {
       items: items.map((it, i) => {
         const d = delivery[i] || {};
         return {
-          name: it.name, plan: it.plan, qty: it.qty,
+          name: it.name, plan: it.plan, qty: it.qty, device: it.device ? (DEVICES[it.device]?.label || it.device) : null,
           type: it.deliveryType || 'shared',
           delivered: d.status === 'delivered',
           // Account details are only revealed on a paid order.

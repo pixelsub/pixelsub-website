@@ -54,7 +54,7 @@
           <i class="fas fa-shopping-cart"></i>
           <span class="cart-badge" id="cartBadge">0</span>
         </button>
-        <a href="#" class="login-btn" onclick="showToast('লগইন ফিচার শীঘ্রই আসছে!', 'success'); return false;">
+        <a href="login.html" class="login-btn" data-account-link>
           <i class="fas fa-user"></i> Login
         </a>
       </div>
@@ -138,6 +138,13 @@
           <div class="pd-order-body">
             <h2 class="pd-order-heading">Choose Your Plan</h2>
             <div class="pd-plans" id="pdPlans" role="radiogroup" aria-label="আপনার প্ল্যান বেছে নিন"></div>
+
+            <!-- Device choice: only for products with "Ask which device" on (e.g. CapCut) -->
+            <div class="pd-device" id="pdDevice" hidden>
+              <p class="pd-device-q">Which device will you use? <span aria-hidden="true">*</span></p>
+              <div class="pd-device-grid" id="pdDeviceGrid" role="radiogroup" aria-label="Which device will you use?"></div>
+              <p class="pd-device-note" id="pdDeviceNote"></p>
+            </div>
 
             <dl class="pd-order-summary">
               <div class="pd-order-row">
@@ -436,6 +443,52 @@
 
       document.getElementById('pdSelectedLabel').textContent = pdSelectedPlan.label;
       document.getElementById('pdTotal').textContent = taka(pdSelectedPlan.price);
+      renderDevices();
+    }
+
+    // ===== Device choice (products with "Ask which device", e.g. CapCut) =====
+    // Shared plans: phones only. Personal plans: phones and computers.
+    let pdDevice = null;
+
+    function renderDevices() {
+      const box = document.getElementById('pdDevice');
+      if (!pdProduct.deviceSelect) { box.hidden = true; return; }
+      box.hidden = false;
+
+      const shared = planAccess(pdSelectedPlan) === 'shared';
+      // A computer picked under a personal plan is not allowed on a shared one.
+      if (pdDevice && shared && !DEVICES[pdDevice].mobile) pdDevice = null;
+
+      document.getElementById('pdDeviceGrid').innerHTML = Object.entries(DEVICES).map(([id, d]) => {
+        const blocked = shared && !d.mobile;
+        return `<button type="button" class="pd-device-opt ${pdDevice === id ? 'selected' : ''}" role="radio"
+                  aria-checked="${pdDevice === id}" data-device="${id}" ${blocked ? 'disabled aria-disabled="true" title="Shared plan: phones only"' : ''}>
+                  <i class="${d.icon}" aria-hidden="true"></i><span>${d.label}</span>
+                  ${blocked ? '<small>Personal plan only</small>' : ''}
+                </button>`;
+      }).join('');
+
+      document.getElementById('pdDeviceNote').textContent = shared
+        ? 'শেয়ার্ড প্ল্যান শুধু মোবাইলে (Android / iPhone) ব্যবহার করা যাবে। পিসি বা ম্যাকে চালাতে পার্সোনাল প্ল্যান নিন। ডিভাইস অনুযায়ী লগইনের ধাপ ডেলিভারির সাথে দেওয়া হবে।'
+        : 'ডিভাইস অনুযায়ী লগইনের ধাপ ডেলিভারির সাথে দেওয়া হবে। পিসি/ম্যাকে আগে ফোনে লগইন করে QR কোড দিয়ে লগইন করতে হতে পারে।';
+    }
+
+    document.getElementById('pdDeviceGrid').addEventListener('click', e => {
+      const btn = e.target.closest('.pd-device-opt');
+      if (!btn || btn.disabled) return;
+      pdDevice = btn.dataset.device;
+      document.getElementById('pdDevice').classList.remove('needs-choice');
+      renderDevices();
+    });
+
+    // Returns false (and points at the device box) when a device is required but not chosen.
+    function deviceReady() {
+      if (!pdProduct.deviceSelect || pdDevice) return true;
+      const box = document.getElementById('pdDevice');
+      box.classList.add('needs-choice');
+      box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      showToast('Please choose your device first', 'error');
+      return false;
     }
 
     function wireOrderButtons() {
@@ -451,17 +504,20 @@
         return;
       }
 
+      // Cards render from the products list, so make sure this product is in
+      // it before adding — the detail fetch may have resolved first.
+      const ensureListed = () => { if (!products.some(p => p.id === pdProduct.id)) products.push(pdProduct); };
+
       orderBtn.addEventListener('click', () => {
-        if (!pdSelectedPlan) return;
-        buyNow(pdProduct.id, pdSelectedPlan);
+        if (!pdSelectedPlan || !deviceReady()) return;
+        ensureListed();
+        buyNow(pdProduct.id, pdSelectedPlan, pdDevice);
       });
 
       cartBtn.addEventListener('click', () => {
-        if (!pdSelectedPlan) return;
-        // Cards render from the products list, so make sure this product is in
-        // it before adding — the detail fetch may have resolved first.
-        if (!products.some(p => p.id === pdProduct.id)) products.push(pdProduct);
-        addToCart(pdProduct.id, pdSelectedPlan);
+        if (!pdSelectedPlan || !deviceReady()) return;
+        ensureListed();
+        addToCart(pdProduct.id, pdSelectedPlan, pdDevice);
       });
     }
 

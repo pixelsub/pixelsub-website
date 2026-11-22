@@ -57,6 +57,20 @@ function escapeAttr(value) {
 // panel without editing markup. Every .logo element on the page is updated.
 let siteSettings = {};
 
+// Header "Login" turns into "My Account" once the customer is signed in.
+async function initAccountLinks() {
+  try {
+    const res = await fetch('/api/account/me');
+    if (!res.ok) return;
+    const { customer } = await res.json();
+    if (!customer) return;
+    document.querySelectorAll('[data-account-link]').forEach(a => {
+      a.href = 'account.html';
+      a.innerHTML = '<i class="fas fa-user"></i> My Account';
+    });
+  } catch (e) { /* stay on "Login" */ }
+}
+
 async function applyBranding() {
   try {
     const res = await fetch('/api/settings');
@@ -214,6 +228,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   initCart();
   initScrollEffects();
   initMobileNav();
+  initAccountLinks();
   updateCartUI();
 });
 
@@ -578,15 +593,30 @@ function closeCart() {
   document.body.style.overflow = '';
 }
 
-// A cart line is identified by product + plan, so two plans of the same
-// product stay separate lines.
-function cartKey(id, planId) {
-  return `${id}|${planId ?? 'base'}`;
+// Devices for "device select" products (e.g. CapCut). Shared plans are
+// phone-only. Keep in sync with DEVICES in server.js.
+const DEVICES = {
+  android: { label: 'Android phone', icon: 'fab fa-android', mobile: true },
+  iphone: { label: 'iPhone', icon: 'fab fa-apple', mobile: true },
+  windows: { label: 'Windows PC', icon: 'fab fa-windows', mobile: false },
+  mac: { label: 'MacBook', icon: 'fas fa-laptop', mobile: false }
+};
+
+// A plan is "shared" when its package name says so (e.g. "Shared", "শেয়ার্ড").
+function planAccess(plan) {
+  const text = plan ? `${plan.packageType || ''} ${plan.validity || ''} ${plan.label || ''}` : '';
+  return /shared|শেয়ার্ড/i.test(text) ? 'shared' : 'personal';
+}
+
+// A cart line is identified by product + plan + device, so two plans (or two
+// devices) of the same product stay separate lines.
+function cartKey(id, planId, device) {
+  return `${id}|${planId ?? 'base'}|${device || ''}`;
 }
 
 // Adds a product to the cart. `plan` is a plan object from the product page
 // ({id, label, price}); omit it for products with no plans.
-function addToCart(productId, plan = null) {
+function addToCart(productId, plan = null, device = null) {
   const product = products.find(p => p.id === productId);
   if (!product) return;
 
@@ -596,8 +626,8 @@ function addToCart(productId, plan = null) {
   }
 
   const planId = plan?.id ?? null;
-  const key = cartKey(productId, planId);
-  const existing = cart.find(item => cartKey(item.id, item.planId) === key);
+  const key = cartKey(productId, planId, device);
+  const existing = cart.find(item => cartKey(item.id, item.planId, item.device) === key);
 
   if (existing) {
     existing.qty += 1;
@@ -607,6 +637,7 @@ function addToCart(productId, plan = null) {
       qty: 1,
       planId,
       label: plan?.label ?? null,
+      device: device || null,
       price: plan ? plan.price : product.price
     });
   }
@@ -623,12 +654,12 @@ function addToCart(productId, plan = null) {
 }
 
 function removeFromCart(key) {
-  cart = cart.filter(item => cartKey(item.id, item.planId) !== key);
+  cart = cart.filter(item => cartKey(item.id, item.planId, item.device) !== key);
   saveCart(); updateCartUI(); renderCartItems();
 }
 
 function updateQty(key, delta) {
-  const item = cart.find(i => cartKey(i.id, i.planId) === key);
+  const item = cart.find(i => cartKey(i.id, i.planId, i.device) === key);
   if (!item) return;
   item.qty += delta;
   if (item.qty <= 0) { removeFromCart(key); return; }
@@ -660,8 +691,9 @@ function renderCartItems() {
     const unitPrice = item.price ?? product.price;
     subtotal += unitPrice * item.qty;
 
-    const key = cartKey(item.id, item.planId);
-    const variant = item.label ? `<div class="cart-item-variant">${item.label}</div>` : '';
+    const key = cartKey(item.id, item.planId, item.device);
+    const variantText = [item.label, item.device && DEVICES[item.device]?.label].filter(Boolean).join(' · ');
+    const variant = variantText ? `<div class="cart-item-variant">${escapeAttr(variantText)}</div>` : '';
 
     return `
       <div class="cart-item">
@@ -741,7 +773,7 @@ function priceFor(basePrice, plan, type) {
 
 // Replaces the cart with a single item and goes straight to checkout.
 // `plan` is a plan object from the product page, or null for base pricing.
-function buyNow(productId, plan = null) {
+function buyNow(productId, plan = null, device = null) {
   const product = products.find(p => p.id === productId);
   if (!product) return;
 
@@ -755,6 +787,7 @@ function buyNow(productId, plan = null) {
     qty: 1,
     planId: plan?.id ?? null,
     label: plan?.label ?? null,
+    device: device || null,
     price: plan ? plan.price : product.price
   }];
   saveCart();
