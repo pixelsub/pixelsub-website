@@ -668,11 +668,7 @@ const DEVICES = {
   mac: { label: 'MacBook', mobile: false }
 };
 
-// A plan is "shared" when its package name says so (e.g. "Shared", "শেয়ার্ড").
-function planAccess(plan) {
-  const text = plan ? `${plan.package_type || plan.packageType || ''} ${plan.validity || ''}` : '';
-  return /shared|শেয়ার্ড/i.test(text) ? 'shared' : 'personal';
-}
+const { planAccess, lineDeliveryType } = require('./lib/delivery');
 
 function mapProduct(row, req) {
   const isAdmin = !!(req && req.session && req.session.isAdmin);
@@ -1156,6 +1152,9 @@ app.post('/api/orders', orderLimiter, async (req, res) => {
         }
       }
 
+      // personal -> bot, shared -> admin; a "Shared" plan always goes to admin.
+      const deliveryType = lineDeliveryType(product, Number.isInteger(planId) ? planMap.get(planId) : null);
+
       total += unitPrice * qty;
       pricedItems.push({
         productId, name: product.name, qty,
@@ -1164,7 +1163,7 @@ app.post('/api/orders', orderLimiter, async (req, res) => {
         price: unitPrice, lineTotal: unitPrice * qty,
         // Snapshot at order time so later edits to the product cannot change how
         // an already-paid order gets delivered.
-        deliveryType: product.delivery_type === 'personal' ? 'personal' : 'shared',
+        deliveryType,
         botProductKey: product.bot_product_key || '',
         device
       });
