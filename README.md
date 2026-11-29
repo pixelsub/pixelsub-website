@@ -33,8 +33,8 @@ Premium digital products store — Express + PostgreSQL, with a built-in admin p
    - Admin panel: http://localhost:3000/admin
 
 On first run against an empty database, the tables are created, 22 demo products
-are seeded, and an admin user is created from `ADMIN_USERNAME` / `ADMIN_PASSWORD`.
-Change that password from the admin panel afterwards.
+are seeded. The admin panel has no username: sign in with `ADMIN_KEY`
+(locally, without it, the key is `dev-admin-key`).
 
 ## Configuration
 
@@ -42,8 +42,7 @@ Change that password from the admin panel afterwards.
 | --- | --- | --- |
 | `DATABASE_URL` | yes | Postgres connection string |
 | `SESSION_SECRET` | in production | Signs admin session cookies |
-| `ADMIN_USERNAME` | first run | Username for the initial admin (default `admin`) |
-| `ADMIN_PASSWORD` | first run | Password for the initial admin |
+| `ADMIN_KEY` | in production | The only credential for the admin panel; change it in Railway → Variables |
 | `NODE_ENV` | no | Set to `production` when deploying |
 | `PORT` | no | Defaults to `3000` |
 

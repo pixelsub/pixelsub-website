@@ -99,12 +99,24 @@ const pool = process.env.DATABASE_URL
     })
   : USE_DEV_DB ? require('./lib/dev-db').createDevPool() : null;
 
+// ===== Admin key =====
+// The admin panel has no username: you sign in with ADMIN_KEY, set as an
+// environment variable (Railway → Variables). Change the key there to rotate it.
+// Locally, without ADMIN_KEY, a fixed dev key is used so localhost still works.
+const DEV_ADMIN_KEY = 'dev-admin-key';
+const ADMIN_KEY = (process.env.ADMIN_KEY || (IS_PROD ? '' : DEV_ADMIN_KEY)).trim();
+
+if (!process.env.ADMIN_KEY) {
+  console.warn(IS_PROD
+    ? '❌ ADMIN_KEY is not set — the admin panel is locked until you add it in Railway → Variables.'
+    : `⚠️  ADMIN_KEY is not set — local admin key is "${DEV_ADMIN_KEY}".`);
+} else if (ADMIN_KEY.length < 16) {
+  console.warn('⚠️  ADMIN_KEY is shorter than 16 characters — use a longer, random key.');
+}
+
 if (USE_DEV_DB) {
-  // The dev database starts empty every time, so it always needs an admin.
-  if (!process.env.ADMIN_PASSWORD) process.env.ADMIN_PASSWORD = 'admin123';
   console.warn(
     '⚠️  DATABASE_URL is not set — using a temporary in-memory database (local dev only).\n' +
-    `   Admin login: ${process.env.ADMIN_USERNAME || 'admin'} / (ADMIN_PASSWORD from .env, or "admin123")\n` +
     '   Everything you change is lost when the server stops.'
   );
 }
@@ -274,23 +286,8 @@ async function initDB() {
     // The old Unsplash-photo demo products were removed: the catalogue now comes
     // from the logo and reseller seeds below, which use PNG logos.
 
-    // Check admin user
-    const adminCount = await client.query('SELECT COUNT(*) FROM admin_users');
-    if (parseInt(adminCount.rows[0].count) === 0) {
-      const username = process.env.ADMIN_USERNAME || 'admin';
-      const initialPassword = process.env.ADMIN_PASSWORD;
-
-      if (!initialPassword) {
-        console.error(
-          '❌ No admin user exists and ADMIN_PASSWORD is not set.\n' +
-          '   Set ADMIN_PASSWORD in your .env (or host env vars) and restart to create the first admin.'
-        );
-      } else {
-        const hash = bcrypt.hashSync(initialPassword, 10);
-        await client.query('INSERT INTO admin_users (username, password) VALUES ($1, $2)', [username, hash]);
-        console.log(`✅ Created admin user "${username}" from ADMIN_PASSWORD`);
-      }
-    }
+    // Admin sign-in uses ADMIN_KEY (env var); the old admin_users table is kept
+    // but no longer read.
 
     // Check settings
     const settingsCount = await client.query('SELECT COUNT(*) FROM settings');
@@ -410,17 +407,28 @@ function requireAuth(req, res, next) {
 }
 
 // ===== AUTH API =====
-app.post('/api/login', loginLimiter, async (req, res) => {
-  try {
-    const { username, password } = req.body;
-    const result = await pool.query('SELECT * FROM admin_users WHERE username = $1', [username]);
-    if (result.rows.length > 0 && bcrypt.compareSync(password, result.rows[0].password)) {
-      req.session.isAdmin = true;
-      res.json({ success: true });
-    } else {
-      res.status(401).json({ error: 'Invalid credentials' });
-    }
-  } catch (e) { res.status(500).json({ error: e.message }); }
+// Constant-time comparison of the submitted key against ADMIN_KEY. Hashing both
+// first gives equal-length buffers, so the key length isn't leaked either.
+function adminKeyMatches(submitted) {
+  if (!ADMIN_KEY || typeof submitted !== 'string' || !submitted) return false;
+  const a = crypto.createHash('sha256').update(submitted.trim()).digest();
+  const b = crypto.createHash('sha256').update(ADMIN_KEY).digest();
+  return crypto.timingSafeEqual(a, b);
+}
+
+app.post('/api/login', loginLimiter, (req, res) => {
+  if (!ADMIN_KEY) {
+    return res.status(503).json({ error: 'ADMIN_KEY সেট করা নেই — Railway → Variables-এ ADMIN_KEY যোগ করে রিডিপ্লয় করুন।' });
+  }
+  if (!adminKeyMatches(req.body && req.body.key)) {
+    return res.status(401).json({ error: 'Invalid admin key' });
+  }
+  // New session id on sign-in so a cookie planted before login can't be reused.
+  req.session.regenerate((err) => {
+    if (err) return res.status(500).json({ error: 'Session error' });
+    req.session.isAdmin = true;
+    req.session.save(() => res.json({ success: true }));
+  });
 });
 
 app.get('/api/logout', (req, res) => {
@@ -1004,21 +1012,6 @@ app.post('/api/settings', requireAuth, async (req, res) => {
     const settings = {};
     result.rows.forEach(row => { if (!row.key.startsWith('bot')) settings[row.key] = row.value; });
     res.json(settings);
-  } catch (e) { res.status(500).json({ error: e.message }); }
-});
-
-// ===== CHANGE PASSWORD =====
-app.post('/api/change-password', requireAuth, async (req, res) => {
-  try {
-    const { currentPassword, newPassword } = req.body;
-    const result = await pool.query('SELECT * FROM admin_users LIMIT 1');
-    if (result.rows.length === 0) return res.status(400).json({ error: 'No admin found' });
-    if (!bcrypt.compareSync(currentPassword, result.rows[0].password)) {
-      return res.status(400).json({ error: 'Current password is incorrect' });
-    }
-    const hash = bcrypt.hashSync(newPassword, 10);
-    await pool.query('UPDATE admin_users SET password = $1 WHERE id = $2', [hash, result.rows[0].id]);
-    res.json({ success: true });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 

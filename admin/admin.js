@@ -20,7 +20,6 @@ document.addEventListener('DOMContentLoaded', () => {
   initProductForm();
   initSettingsForm();
   initIntegrationForm();
-  initPasswordForm();
 });
 
 // ===== Auth =====
@@ -37,21 +36,22 @@ async function checkAuth() {
 function initLogin() {
   document.getElementById('loginForm').addEventListener('submit', async (e) => {
     e.preventDefault();
-    const username = document.getElementById('loginUser').value;
-    const password = document.getElementById('loginPass').value;
+    const key = document.getElementById('loginKey').value;
     const errorEl = document.getElementById('loginError');
+    errorEl.textContent = '';
 
     try {
       const res = await fetch('/api/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username, password })
+        body: JSON.stringify({ key })
       });
 
       if (res.ok) {
+        document.getElementById('loginKey').value = '';
         showAdmin();
       } else if (res.status === 401) {
-        errorEl.textContent = 'Invalid username or password';
+        errorEl.textContent = 'Invalid admin key';
       } else {
         // e.g. 503 when the database is not configured, 429 when rate limited —
         // show the real reason instead of blaming the password.
@@ -68,7 +68,7 @@ async function logout() {
   await fetch('/api/logout');
   document.getElementById('adminApp').style.display = 'none';
   document.getElementById('loginScreen').style.display = 'flex';
-  document.getElementById('loginPass').value = '';
+  document.getElementById('loginKey').value = '';
 }
 
 function showAdmin() {
@@ -808,34 +808,6 @@ function initSettingsForm() {
       }
     } catch (e) {
       showToast('Failed to save', 'error');
-    }
-  });
-}
-
-// ===== Change Password =====
-function initPasswordForm() {
-  document.getElementById('passwordForm').addEventListener('submit', async (e) => {
-    e.preventDefault();
-
-    const current = document.getElementById('currentPass').value;
-    const newPass = document.getElementById('newPass').value;
-
-    try {
-      const res = await fetch('/api/change-password', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ currentPassword: current, newPassword: newPass })
-      });
-
-      if (res.ok) {
-        showToast('Password changed!', 'success');
-        document.getElementById('passwordForm').reset();
-      } else {
-        const data = await res.json();
-        showToast(data.error || 'Failed', 'error');
-      }
-    } catch (e) {
-      showToast('Server error', 'error');
     }
   });
 }
