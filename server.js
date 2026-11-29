@@ -1510,6 +1510,27 @@ app.post('/api/integration', requireAuth, async (req, res) => {
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
+// ===== SUPPLIER (Reseller API) CATALOGUE =====
+// Admin-only list of the supplier's products, used by the admin "Supplier" page
+// to start a new store product. Cached briefly: the supplier allows 120 req/min.
+let supplierCache = { at: 0, url: '', list: null };
+const SUPPLIER_CACHE_MS = 30 * 1000;
+
+app.get('/api/supplier/products', requireAuth, async (req, res) => {
+  try {
+    const cfg = await getBotConfig();
+    const fresh = req.query.refresh === '1';
+    if (!fresh && supplierCache.list && supplierCache.url === cfg.url && Date.now() - supplierCache.at < SUPPLIER_CACHE_MS) {
+      return res.json({ products: supplierCache.list, cached: true });
+    }
+    const list = await bot.listResellerProducts(cfg);
+    supplierCache = { at: Date.now(), url: cfg.url, list };
+    res.json({ products: list, cached: false });
+  } catch (err) {
+    res.status(502).json({ error: err.message });
+  }
+});
+
 // ===== BANNERS API =====
 function mapBanner(row) {
   return {

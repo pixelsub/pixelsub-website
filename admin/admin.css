@@ -819,3 +819,18 @@ body {
   .repeat-row.plan-row .repeat-remove { grid-column: 2; justify-self: end; }
   .plan-legend { display: none; }
 }
+
+/* ===== SUPPLIER PAGE ===== */
+.supplier-pick { margin-bottom: 14px; }
+.supplier-pick label { display: block; font-weight: 600; font-size: .88rem; margin-bottom: 6px; }
+.supplier-pick-row { display: flex; gap: 10px; flex-wrap: wrap; }
+.supplier-pick-row select { flex: 1 1 320px; min-height: 42px; padding: 0 12px; border: 1px solid #e2e8f0; border-radius: 8px; font: inherit; background: #fff; }
+.supplier-pick-row .btn { min-height: 42px; }
+.supplier-status { min-height: 1.2em; margin: 0 0 12px; font-size: .88rem; color: #64748b; }
+.supplier-status.error { color: #dc2626; }
+.sup-stock { display: inline-block; padding: 3px 9px; border-radius: 99px; font-size: .75rem; font-weight: 600; white-space: nowrap; }
+.sup-stock.in { background: #dcfce7; color: #15803d; }
+.sup-stock.out { background: #fee2e2; color: #b91c1c; }
+.sup-stock.unl { background: #e0e7ff; color: #3730a3; }
+.sup-linked { color: #15803d; font-weight: 600; font-size: .85rem; }
+.sup-linked small { display: block; color: #64748b; font-weight: 400; }

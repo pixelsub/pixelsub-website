@@ -6,7 +6,7 @@
   <title>Admin Panel — PixelSub</title>
   <link rel="icon" type="image/png" href="favicon.png?v=3">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-  <link rel="stylesheet" href="admin.css?v=20261130d">
+  <link rel="stylesheet" href="admin.css?v=20261130e">
 </head>
 <body>
 
@@ -47,6 +47,7 @@
         <a href="#" class="nav-item" data-page="products"><i class="fas fa-box"></i> Products</a>
         <a href="#" class="nav-item" data-page="orders"><i class="fas fa-shopping-bag"></i> Orders</a>
         <a href="#" class="nav-item" data-page="add-product"><i class="fas fa-plus-circle"></i> Add Product</a>
+        <a href="#" class="nav-item" data-page="supplier"><i class="fas fa-truck-fast"></i> Supplier</a>
         <a href="#" class="nav-item" data-page="banners"><i class="fas fa-images"></i> Banners</a>
         <a href="#" class="nav-item" data-page="reviews"><i class="fas fa-star"></i> Reviews</a>
         <a href="#" class="nav-item" data-page="settings"><i class="fas fa-cog"></i> Settings</a>
@@ -150,6 +151,49 @@
                     </tr>
                   </thead>
                   <tbody id="productsTableBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- SUPPLIER PAGE: pick a supplier (Reseller API) product to sell -->
+        <div class="page" id="page-supplier">
+          <div class="card">
+            <div class="card-header">
+              <h3><i class="fas fa-truck-fast"></i> Supplier Products</h3>
+              <button class="btn btn-primary btn-sm" type="button" onclick="loadSupplierProducts(true)"><i class="fas fa-rotate"></i> Refresh</button>
+            </div>
+            <div class="card-body">
+              <p class="repeat-hint" style="margin:0 0 14px;">
+                সাপ্লায়ারের (Reseller API) প্রোডাক্ট থেকে একটা বেছে নিন। <strong>Select</strong> চাপলে প্রোডাক্ট পেজ খুলবে —
+                নাম, দাম, Personal ডেলিভারি আর সাপ্লায়ার ID আগে থেকেই বসানো থাকবে। শুধু বিক্রির দাম, ছবি আর ক্যাটাগরি ঠিক করে Save করুন।
+              </p>
+              <div class="supplier-pick">
+                <label for="supplierSelect">Supplier product</label>
+                <div class="supplier-pick-row">
+                  <select id="supplierSelect" disabled>
+                    <option value="">Loading…</option>
+                  </select>
+                  <button class="btn btn-primary" type="button" id="supplierSelectBtn" onclick="selectSupplierProduct()" disabled>
+                    <i class="fas fa-arrow-right"></i> Select
+                  </button>
+                </div>
+              </div>
+              <div class="supplier-status" id="supplierStatus" role="status" aria-live="polite"></div>
+              <div class="table-responsive">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>ID</th>
+                      <th>Supplier product</th>
+                      <th>Supplier price</th>
+                      <th>Stock</th>
+                      <th>In your store</th>
+                      <th>Action</th>
+                    </tr>
+                  </thead>
+                  <tbody id="supplierTableBody"></tbody>
                 </table>
               </div>
             </div>
@@ -566,6 +610,6 @@
     </div>
   </div>
 
-  <script src="admin.js?v=20261130d"></script>
+  <script src="admin.js?v=20261130e"></script>
 </body>
 </html>

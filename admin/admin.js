@@ -106,6 +106,7 @@ function navigateTo(page, { resetForm = true } = {}) {
     'products': 'Products',
     'orders': 'Orders',
     'add-product': 'Add Product',
+    'supplier': 'Supplier',
     'banners': 'Banners',
     'reviews': 'Reviews',
     'settings': 'Settings'
@@ -120,6 +121,7 @@ function navigateTo(page, { resetForm = true } = {}) {
   if (page === 'banners') loadBanners();
   if (page === 'reviews') loadReviewScreenshots();
   if (page === 'add-product' && resetForm) resetProductForm();
+  if (page === 'supplier') loadSupplierProducts();
 
   // Close mobile sidebar
   document.getElementById('sidebar').classList.remove('active');
@@ -653,6 +655,113 @@ function resetProductForm() {
   document.getElementById('productFormBtn').innerHTML = '<i class="fas fa-save"></i> Save Product';
   document.getElementById('pImagePreview').style.display = 'none';
   clearRepeatRows();
+}
+
+// ===== Supplier (Reseller API) =====
+// Lists the supplier's products. Selecting one opens the product page: a new
+// product prefilled for Personal (bot) delivery, or the existing store product
+// if it is already linked to that supplier ID.
+let supplierProducts = [];
+
+function linkedStoreProduct(supplierId) {
+  return allProducts.find(p => String(p.botProductKey || '').trim() === String(supplierId));
+}
+
+function supplierStockLabel(p) {
+  if (p.stock === null) return '<span class="sup-stock unl">Unlimited</span>';
+  if (!p.inStock || p.stock <= 0) return '<span class="sup-stock out">Out of stock</span>';
+  return `<span class="sup-stock in">${p.stock} in stock</span>`;
+}
+
+async function loadSupplierProducts(refresh = false) {
+  const status = document.getElementById('supplierStatus');
+  const select = document.getElementById('supplierSelect');
+  const btn = document.getElementById('supplierSelectBtn');
+  const tbody = document.getElementById('supplierTableBody');
+  status.className = 'supplier-status';
+  status.textContent = 'সাপ্লায়ারের প্রোডাক্ট লোড হচ্ছে…';
+  select.disabled = true; btn.disabled = true;
+
+  try {
+    // Store products too, to show which supplier items are already for sale.
+    const [supRes, storeRes] = await Promise.all([
+      fetch(`/api/supplier/products${refresh ? '?refresh=1' : ''}`),
+      fetch('/api/products')
+    ]);
+    if (storeRes.ok) allProducts = await storeRes.json();
+    const data = await supRes.json().catch(() => ({}));
+    if (supRes.status === 401) { status.className = 'supplier-status error'; status.textContent = 'Session expired — log in again'; return; }
+    if (!supRes.ok) throw new Error(data.error || `Error ${supRes.status}`);
+
+    supplierProducts = (data.products || []).slice().sort((a, b) => String(a.name).localeCompare(String(b.name)));
+    renderSupplierProducts();
+    status.textContent = `${supplierProducts.length}টি সাপ্লায়ার প্রোডাক্ট পাওয়া গেছে।`;
+  } catch (e) {
+    supplierProducts = [];
+    select.innerHTML = '<option value="">— Not available —</option>';
+    tbody.innerHTML = '';
+    status.className = 'supplier-status error';
+    status.textContent = e.message;
+  }
+}
+
+function renderSupplierProducts() {
+  const select = document.getElementById('supplierSelect');
+  const btn = document.getElementById('supplierSelectBtn');
+  const tbody = document.getElementById('supplierTableBody');
+
+  if (!supplierProducts.length) {
+    select.innerHTML = '<option value="">— No supplier products —</option>';
+    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:30px;color:#999;">No supplier products</td></tr>';
+    return;
+  }
+
+  select.innerHTML = '<option value="">— Select a supplier product —</option>' + supplierProducts.map(p => {
+    const linked = linkedStoreProduct(p.id);
+    const stock = p.stock === null ? '∞' : (p.inStock && p.stock > 0 ? p.stock : 'out');
+    return `<option value="${esc(p.id)}">#${esc(p.id)} · ${esc(p.name)} · ৳${Number(p.price).toLocaleString()} · stock ${esc(stock)}${linked ? ' · ✓ in store' : ''}</option>`;
+  }).join('');
+  select.disabled = false;
+  btn.disabled = false;
+
+  tbody.innerHTML = supplierProducts.map(p => {
+    const linked = linkedStoreProduct(p.id);
+    return `
+      <tr>
+        <td>#${esc(p.id)}</td>
+        <td><strong>${esc(p.name)}</strong></td>
+        <td>৳${Number(p.price).toLocaleString()}</td>
+        <td>${supplierStockLabel(p)}</td>
+        <td>${linked
+          ? `<span class="sup-linked"><i class="fas fa-check-circle"></i> ${esc(linked.name)}<small>৳${Number(linked.price).toLocaleString()} · ${linked.deliveryType === 'personal' ? 'Personal (auto)' : 'Shared (manual)'}</small></span>`
+          : '<span style="color:#ccc;">—</span>'}</td>
+        <td><button class="btn btn-primary btn-sm" type="button" onclick="selectSupplierProduct('${esc(p.id)}')">
+          ${linked ? '<i class="fas fa-pen"></i> Open' : '<i class="fas fa-plus"></i> Select'}
+        </button></td>
+      </tr>`;
+  }).join('');
+}
+
+function selectSupplierProduct(id) {
+  const chosen = id != null ? String(id) : document.getElementById('supplierSelect').value;
+  if (!chosen) { showToast('Choose a supplier product first', 'error'); return; }
+  const sp = supplierProducts.find(p => String(p.id) === chosen);
+  if (!sp) return;
+
+  // Already selling it: open that product instead of creating a duplicate.
+  const linked = linkedStoreProduct(sp.id);
+  if (linked) { editProduct(linked.id); return; }
+
+  navigateTo('add-product'); // resets the form for a new product
+  document.getElementById('pName').value = sp.name;
+  document.getElementById('pPrice').value = sp.price || '';
+  document.getElementById('pDeliveryType').value = 'personal';
+  document.getElementById('pBotKey').value = String(sp.id);
+  document.getElementById('pInStock').checked = sp.stock === null || (sp.inStock && sp.stock > 0);
+  document.getElementById('productFormTitle').textContent = `Add Product — from supplier #${sp.id}`;
+  document.getElementById('pageTitle').textContent = 'Add Product';
+  showToast('সাপ্লায়ার প্রোডাক্ট বসানো হয়েছে — বিক্রির দাম, ছবি আর ক্যাটাগরি ঠিক করে Save করুন', 'success');
+  document.getElementById('pName').focus();
 }
 
 // ===== Image Upload =====
