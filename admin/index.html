@@ -6,7 +6,7 @@
   <title>Admin Panel — PixelSub</title>
   <link rel="icon" type="image/png" href="favicon.png?v=3">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-  <link rel="stylesheet" href="admin.css?v=20261130c">
+  <link rel="stylesheet" href="admin.css?v=20261130d">
 </head>
 <body>
 
@@ -266,8 +266,8 @@
                   </div>
                   <div class="form-group">
                     <label>Bot product key</label>
-                    <input type="text" id="pBotKey" placeholder="e.g. chatgpt_plus_1m (sent to the bot API)">
-                    <p class="repeat-hint" style="margin:4px 0 0;">Personal products only. Whatever your bot uses to recognise this product.</p>
+                    <input type="text" id="pBotKey" placeholder="Reseller product ID, e.g. 5">
+                    <p class="repeat-hint" style="margin:4px 0 0;">শুধু Personal প্রোডাক্টে। Reseller API-তে এই প্রোডাক্টের ID (সংখ্যা) দিন — রিসেলারের <code>GET /products</code> লিস্টে পাবেন।</p>
                   </div>
                 </div>
 
@@ -502,14 +502,18 @@
             <div class="card-body">
               <p class="repeat-hint" id="epsStatus" style="margin-bottom:14px;"></p>
               <form id="integrationForm">
-                <h4 style="margin:0 0 6px;font-size:0.95rem;">🤖 Telegram bot API (personal products)</h4>
+                <h4 style="margin:0 0 6px;font-size:0.95rem;">🤖 Auto delivery API (personal products)</h4>
                 <p class="repeat-hint" style="margin-bottom:12px;">
-                  After a customer pays, each <strong>personal</strong> product is sent to this URL as a POST
-                  request. Shared products are never sent — you deliver those from the Orders page.
+                  পেমেন্টের পর প্রতিটা <strong>Personal</strong> প্রোডাক্ট এই API দিয়ে অটো ডেলিভারি হয়।
+                  Shared প্রোডাক্ট কখনো পাঠানো হয় না — ওগুলো Orders পেজ থেকে আপনি ডেলিভারি দেবেন।
                 </p>
                 <div class="form-group">
                   <label>Bot API URL</label>
-                  <input type="text" id="iBotUrl" placeholder="https://your-bot.example.com/api/deliver">
+                  <input type="text" id="iBotUrl" placeholder="https://pixelsub-production-f248.up.railway.app/api/v1">
+                  <p class="repeat-hint" style="margin:4px 0 0;">
+                    PixelSub Reseller API-এর জন্য Base URL দিন (শেষে <code>/api/v1</code>)। তখন অর্ডার আপনার
+                    রিসেলার ওয়ালেট থেকে কাটা হবে, আর কোড/অ্যাকাউন্ট কাস্টমারকে দেখানো হবে। নিচের টেমপ্লেট লাগবে না।
+                  </p>
                 </div>
                 <div class="form-group">
                   <label>Bot API key <span id="iBotKeyState" style="color:#888;font-weight:400;"></span></label>
@@ -517,7 +521,7 @@
                   <label class="checkbox-label" style="margin-top:6px;"><input type="checkbox" id="iBotKeyClear"> Remove the saved key</label>
                 </div>
                 <div class="form-group">
-                  <label>Request body template (optional JSON)</label>
+                  <label>Request body template (optional JSON — not used for the Reseller API)</label>
                   <textarea id="iBotTemplate" rows="6" placeholder='Leave empty for the default body. Example:
 {"cmd":"deliver","order":"{{order_id}}","product":"{{product_key}}","qty":"{{quantity}}","email":"{{customer_email}}"}'></textarea>
                   <p class="repeat-hint" style="margin:4px 0 0;">
@@ -562,6 +566,6 @@
     </div>
   </div>
 
-  <script src="admin.js?v=20261130c"></script>
+  <script src="admin.js?v=20261130d"></script>
 </body>
 </html>

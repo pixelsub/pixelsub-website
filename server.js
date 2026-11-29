@@ -1301,6 +1301,11 @@ async function fulfillOrder(orderId) {
         try {
           const text = await bot.deliver(cfg, {
             orderId, itemIndex: i, productId: it.productId, productName: it.name,
+            // Stable per order (same on retries) but unique even if order ids restart.
+            // Hashed so the customer's order-page token itself is never sent out.
+            orderTag: order.access_token
+              ? crypto.createHash('sha256').update(String(order.access_token)).digest('hex').slice(0, 10)
+              : '',
             productKey: it.botProductKey, plan: it.plan, quantity: it.qty, amount: it.lineTotal, device: it.device || '',
             customer: { name: order.customer_name, email: order.customer_email, phone: order.customer_phone }
           });
