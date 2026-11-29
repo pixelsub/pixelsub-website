@@ -112,8 +112,52 @@
     </div>
   </nav>
 
-  <!-- ===== Hero Carousel ===== -->
-  <section class="hero">
+  <!-- ===== Hero ===== -->
+  <section class="ps-hero" aria-labelledby="psHeroTitle">
+    <div class="ps-hero-card">
+      <div class="ps-hero-glow" aria-hidden="true"></div>
+      <div class="ps-hero-copy">
+        <span class="ps-hero-eyebrow">
+          <span class="ps-hero-pulse" aria-hidden="true"></span>
+          বাংলাদেশের বিশ্বস্ত ডিজিটাল শপ
+        </span>
+        <h1 id="psHeroTitle">প্রিমিয়াম সাবস্ক্রিপশন,<br><span class="ps-hero-hl">সবচেয়ে সাশ্রয়ী দামে</span></h1>
+        <p class="ps-hero-lead">ChatGPT, Claude, Prime Video, VPN সহ অরিজিনাল প্রিমিয়াম অ্যাকাউন্ট — ওয়ারেন্টি সহ, অর্ডারের পর দ্রুত ডেলিভারি।</p>
+        <div class="ps-hero-ctas">
+          <a href="#all-products" class="ps-btn ps-btn-primary">প্রোডাক্ট দেখুন <i class="fas fa-arrow-right" aria-hidden="true"></i></a>
+          <a href="#how-to-order" class="ps-btn ps-btn-ghost"><i class="fas fa-circle-play" aria-hidden="true"></i> কীভাবে অর্ডার করবেন</a>
+        </div>
+        <ul class="ps-hero-trust">
+          <li><i class="fas fa-shield-halved" aria-hidden="true"></i> ফুল ওয়ারেন্টি</li>
+          <li><i class="fas fa-bolt" aria-hidden="true"></i> দ্রুত ডেলিভারি</li>
+          <li><i class="fas fa-lock" aria-hidden="true"></i> EPS নিরাপদ পেমেন্ট</li>
+          <li><i class="fas fa-headset" aria-hidden="true"></i> ২৪/৭ সাপোর্ট</li>
+        </ul>
+      </div>
+
+      <div class="ps-hero-visual" aria-hidden="true">
+        <div class="ps-orbit">
+          <div class="ps-tile ps-tile-1"><img src="products/chatgpt.png" alt=""></div>
+          <div class="ps-tile ps-tile-2"><img src="products/claude-logo.png" alt=""></div>
+          <div class="ps-tile ps-tile-3"><img src="products/prime-video.webp" alt=""></div>
+          <div class="ps-tile ps-tile-4"><img src="products/nordvpn.png" alt=""></div>
+          <div class="ps-tile ps-tile-5"><img src="products/elevenlabs.webp" alt=""></div>
+          <div class="ps-tile ps-tile-6"><img src="products/duolingo.png" alt=""></div>
+        </div>
+        <div class="ps-float ps-float-order">
+          <span class="ps-float-icon"><i class="fas fa-check"></i></span>
+          <div><strong>অর্ডার ডেলিভারড</strong><small>অ্যাকাউন্ট তথ্য পাঠানো হয়েছে</small></div>
+        </div>
+        <div class="ps-float ps-float-warranty">
+          <span class="ps-float-icon ps-gold"><i class="fas fa-crown"></i></span>
+          <div><strong>১০০% অরিজিনাল</strong><small>ওয়ারেন্টি সহ অ্যাকাউন্ট</small></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== Uploaded banners (shown only when the admin adds some) ===== -->
+  <section class="hero" id="bannerSection" hidden>
     <div class="hero-carousel">
       <div class="hero-track" id="heroTrack"></div>
       <div class="hero-dots" id="heroDots"></div>
@@ -219,6 +263,20 @@
           <p>পেমেন্ট সম্পন্ন হলে পার্সোনাল প্রোডাক্ট সাথে সাথে অটো ডেলিভারি হবে; শেয়ার্ড প্রোডাক্ট আমাদের টিম ডেলিভারি দেবে।</p>
         </div>
       </div>
+
+      <!-- We Accept: official EPS artwork (light version) -->
+      <div class="we-accept" role="group" aria-labelledby="weAcceptTitle">
+        <div class="we-accept-head">
+          <span class="we-accept-badge"><i class="fas fa-lock" aria-hidden="true"></i> ১০০% নিরাপদ পেমেন্ট</span>
+          <h3 id="weAcceptTitle">We Accept</h3>
+          <p>কার্ড, মোবাইল ব্যাংকিং ও ইন্টারনেট ব্যাংকিং — সব পেমেন্ট EPS এর মাধ্যমে</p>
+        </div>
+        <picture>
+          <source media="(max-width: 900px)" srcset="payment/eps-accept-mobile.png" width="1400" height="252">
+          <img src="payment/eps-accept-desktop.png" width="2400" height="123" loading="lazy"
+               alt="Visa, Mastercard, American Express, DBBL Nexus, UnionPay, Rocket, bKash, Nagad, upay, tap, Meghna Pay, mCash, Cellfin, OK Wallet — Verified by EPS">
+        </picture>
+      </div>
     </div>
   </section>
 
@@ -289,17 +347,17 @@
         </div>
       </div>
 
+      <div class="eps-strip">
+        <picture>
+          <source media="(max-width: 768px)" srcset="payment/eps-footer-mobile.png" width="1400" height="246">
+          <img src="payment/eps-footer-desktop.png" width="2400" height="123" loading="lazy"
+               alt="Pay with Visa, Mastercard, American Express, DBBL Nexus, UnionPay, Rocket, bKash, Nagad, upay, tap, Meghna Pay, mCash, Cellfin, OK Wallet — Verified by EPS">
+        </picture>
+      </div>
+
       <div class="footer-bottom">
         <div class="footer-bottom-inner">
           <p>&copy; ২০২৪ PixelSub. সর্বস্বত্ব সংরক্ষিত। প্রোডাক্টের নাম ও লোগো সংশ্লিষ্ট কোম্পানির ট্রেডমার্ক।</p>
-          <div class="payment-methods">
-            <span>We Accept:</span>
-            <div class="payment-icons">
-              <span class="payment-icon">EPS</span>
-              <span class="payment-icon">Cards</span>
-              <span class="payment-icon">Mobile Banking</span>
-            </div>
-          </div>
         </div>
       </div>
     </div>
@@ -341,5 +399,6 @@
 
   <!-- Script -->
   <script src="script.js"></script>
+  <script src="motion.js" defer></script>
 </body>
 </html>

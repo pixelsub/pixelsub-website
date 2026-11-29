@@ -264,7 +264,12 @@ async function initHeroCarousel() {
     if (res.ok) banners = await res.json();
   } catch (e) { /* fall through to the gradient slides */ }
 
+  // The static hero above already carries the message, so the gradient
+  // fallback slides are not shown; the carousel appears only for real banners.
   const usingImages = banners.length > 0;
+  const bannerSection = document.getElementById('bannerSection');
+  if (!usingImages && bannerSection) return;
+  if (bannerSection) bannerSection.hidden = false;
   const slideCount = usingImages ? banners.length : FALLBACK_SLIDES.length;
 
   if (usingImages) {

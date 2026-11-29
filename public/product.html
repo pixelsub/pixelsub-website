@@ -239,18 +239,17 @@
           </ul>
         </div>
       </div>
+      <div class="eps-strip">
+        <picture>
+          <source media="(max-width: 768px)" srcset="payment/eps-footer-mobile.png" width="1400" height="246">
+          <img src="payment/eps-footer-desktop.png" width="2400" height="123" loading="lazy"
+               alt="Pay with Visa, Mastercard, American Express, DBBL Nexus, UnionPay, Rocket, bKash, Nagad, upay, tap, Meghna Pay, mCash, Cellfin, OK Wallet — Verified by EPS">
+        </picture>
+      </div>
+
       <div class="footer-bottom">
         <div class="footer-bottom-inner">
           <p>&copy; ২০২৪ PixelSub. সর্বস্বত্ব সংরক্ষিত।</p>
-          <div class="payment-methods">
-            <span>We Accept:</span>
-            <div class="payment-icons">
-              <span class="payment-icon">EPS</span>
-              <span class="payment-icon">Cards</span>
-              <span class="payment-icon">Mobile Banking</span>
-              <span class="payment-icon">Bank</span>
-            </div>
-          </div>
         </div>
       </div>
     </div>
@@ -639,6 +638,7 @@
       grid.innerHTML = shown.map(p => createProductCard(p)).join('');
     }
   </script>
+  <script src="motion.js" defer></script>
 </body>
 </html>
 
