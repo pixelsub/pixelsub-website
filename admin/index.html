@@ -6,7 +6,7 @@
   <title>Admin Panel — PixelSub</title>
   <link rel="icon" type="image/png" href="favicon.png?v=3">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-  <link rel="stylesheet" href="admin.css?v=20261130e">
+  <link rel="stylesheet" href="admin.css?v=20261201a">
 </head>
 <body>
 
@@ -166,8 +166,9 @@
             </div>
             <div class="card-body">
               <p class="repeat-hint" style="margin:0 0 14px;">
-                সাপ্লায়ারের (Reseller API) প্রোডাক্ট থেকে একটা বেছে নিন। <strong>Select</strong> চাপলে প্রোডাক্ট পেজ খুলবে —
-                নাম, দাম, Personal ডেলিভারি আর সাপ্লায়ার ID আগে থেকেই বসানো থাকবে। শুধু বিক্রির দাম, ছবি আর ক্যাটাগরি ঠিক করে Save করুন।
+                <strong>টিক ✓</strong> দিলে প্রোডাক্টটা স্টোরে যোগ হবে (Personal অটো ডেলিভারি সহ), <strong>টিক তুলে দিলে</strong> স্টোর থেকে সরে যাবে —
+                ডিলিট হয় না, আবার টিক দিলে আগের মতো ফিরে আসবে। দাম, ছবি আর ক্যাটাগরি ঠিক করতে <strong>Edit</strong> চাপুন।
+                নতুন প্রোডাক্ট নিজে সাজিয়ে যোগ করতে চাইলে নিচের লিস্ট থেকে বেছে <strong>Select</strong> চাপুন।
               </p>
               <div class="supplier-pick">
                 <label for="supplierSelect">Supplier product</label>
@@ -185,11 +186,12 @@
                 <table class="data-table">
                   <thead>
                     <tr>
+                      <th title="Tick = show in store, untick = remove from store">In store</th>
                       <th>ID</th>
                       <th>Supplier product</th>
                       <th>Supplier price</th>
                       <th>Stock</th>
-                      <th>In your store</th>
+                      <th>Store product</th>
                       <th>Action</th>
                     </tr>
                   </thead>
@@ -610,6 +612,6 @@
     </div>
   </div>
 
-  <script src="admin.js?v=20261130e"></script>
+  <script src="admin.js?v=20261201a"></script>
 </body>
 </html>

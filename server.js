@@ -709,8 +709,11 @@ app.get('/api/products', async (req, res) => {
   try {
     // Pinned first, then in-stock before sold-out, then oldest to newest.
     // Sinking sold-out items keeps the top of each list buyable.
+    // Hidden products (e.g. unticked on the Supplier page) are left out of the
+    // store; the admin still sees them.
+    const isAdmin = !!(req.session && req.session.isAdmin);
     const result = await pool.query(
-      'SELECT * FROM products ORDER BY show_first DESC, in_stock DESC, id ASC'
+      `SELECT * FROM products ${isAdmin ? '' : 'WHERE active IS NOT FALSE'} ORDER BY show_first DESC, in_stock DESC, id ASC`
     );
     res.json(result.rows.map(r => mapProduct(r, req)));
   } catch (e) { res.status(500).json({ error: e.message }); }
@@ -724,7 +727,8 @@ app.get('/api/products/:id', async (req, res) => {
     if (!Number.isInteger(id)) return res.status(400).json({ error: 'Invalid product id' });
 
     const result = await pool.query('SELECT * FROM products WHERE id = $1', [id]);
-    if (result.rows.length === 0) return res.status(404).json({ error: 'Not found' });
+    const hidden = result.rows[0] && result.rows[0].active === false && !(req.session && req.session.isAdmin);
+    if (result.rows.length === 0 || hidden) return res.status(404).json({ error: 'Not found' });
 
     const [plans, faqs, reviews] = await Promise.all([
       pool.query(
@@ -1086,7 +1090,7 @@ app.post('/api/orders', orderLimiter, async (req, res) => {
     }
 
     const lookup = await pool.query(
-      'SELECT id, name, price, in_stock, delivery_type, bot_product_key, device_select FROM products WHERE id = ANY($1::int[]) AND active = true',
+      'SELECT id, name, price, in_stock, delivery_type, bot_product_key, device_select FROM products WHERE id = ANY($1::int[]) AND active IS NOT FALSE',
       [ids]
     );
     const priceMap = new Map(lookup.rows.map(r => [r.id, r]));
@@ -1526,6 +1530,53 @@ app.get('/api/supplier/products', requireAuth, async (req, res) => {
     const list = await bot.listResellerProducts(cfg);
     supplierCache = { at: Date.now(), url: cfg.url, list };
     res.json({ products: list, cached: false });
+  } catch (err) {
+    res.status(502).json({ error: err.message });
+  }
+});
+
+// Tick / untick on the Supplier page.
+//   connected: true  -> show the linked store product again, or create one from
+//                       the supplier's data (Personal delivery, supplier ID as
+//                       the bot product key)
+//   connected: false -> hide every store product linked to that supplier ID.
+//                       Nothing is deleted, so ticking again restores it as-is.
+app.post('/api/supplier/products/:supplierId/connect', requireAuth, async (req, res) => {
+  try {
+    const supplierId = String(req.params.supplierId || '').trim();
+    if (!/^\d+$/.test(supplierId)) return res.status(400).json({ error: 'Invalid supplier product ID' });
+    const connected = req.body && req.body.connected === true;
+
+    // bot_product_key is stored trimmed (see POST/PUT /api/products).
+    const linked = await pool.query('SELECT * FROM products WHERE bot_product_key = $1 ORDER BY id ASC', [supplierId]);
+
+    if (!connected) {
+      if (linked.rows.length) await pool.query('UPDATE products SET active = false WHERE bot_product_key = $1', [supplierId]);
+      return res.json({ connected: false, product: null });
+    }
+
+    if (linked.rows.length) {
+      const updated = await pool.query('UPDATE products SET active = true WHERE id = $1 RETURNING *', [linked.rows[0].id]);
+      return res.json({ connected: true, created: false, product: mapProduct(updated.rows[0], req) });
+    }
+
+    // Not in the store yet: build it from the supplier's catalogue.
+    const cfg = await getBotConfig();
+    let list = supplierCache.list && supplierCache.url === cfg.url ? supplierCache.list : null;
+    if (!list || !list.some(p => String(p.id) === supplierId)) {
+      list = await bot.listResellerProducts(cfg);
+      supplierCache = { at: Date.now(), url: cfg.url, list };
+    }
+    const sp = list.find(p => String(p.id) === supplierId);
+    if (!sp) return res.status(404).json({ error: 'Supplier product not found' });
+
+    const inStock = sp.stock === null || (sp.inStock !== false && sp.stock > 0);
+    const created = await pool.query(
+      `INSERT INTO products (name, category, price, image, description, in_stock, delivery_type, bot_product_key, active)
+       VALUES ($1, 'software', $2, '', '', $3, 'personal', $4, true) RETURNING *`,
+      [sp.name.slice(0, 255), Number(sp.price) || 0, inStock, supplierId]
+    );
+    res.json({ connected: true, created: true, product: mapProduct(created.rows[0], req) });
   } catch (err) {
     res.status(502).json({ error: err.message });
   }

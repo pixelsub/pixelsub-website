@@ -834,3 +834,12 @@ body {
 .sup-stock.unl { background: #e0e7ff; color: #3730a3; }
 .sup-linked { color: #15803d; font-weight: 600; font-size: .85rem; }
 .sup-linked small { display: block; color: #64748b; font-weight: 400; }
+.sup-tick { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; cursor: pointer; }
+.sup-tick input { width: 20px; height: 20px; accent-color: #16a34a; cursor: pointer; }
+.sup-tick input:disabled { cursor: progress; opacity: .5; }
+.sup-row-on { background: #f0fdf4; }
+.sup-off { color: #64748b; font-weight: 600; font-size: .85rem; }
+.sup-off small { display: block; font-weight: 400; }
+.sup-edit { background: #fff; border: 1px solid #cbd5e1; color: #0f172a; }
+.sup-edit:hover { border-color: #1560f0; color: #1560f0; }
+.hidden-tag { display: inline-block; margin-left: 6px; padding: 2px 8px; border-radius: 99px; background: #f1f5f9; color: #64748b; font-size: .72rem; font-weight: 600; }

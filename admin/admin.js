@@ -183,7 +183,7 @@ function renderProductsTable() {
     return `
       <tr>
         <td><img src="${esc(p.image)}" alt="${esc(p.name)}" onerror="this.src='https://via.placeholder.com/44'"></td>
-        <td><strong>${esc(p.name)}</strong>${p.showFirst ? ' <span class="pin-tag"><i class="fas fa-thumbtack"></i> first</span>' : ''}</td>
+        <td><strong>${esc(p.name)}</strong>${p.showFirst ? ' <span class="pin-tag"><i class="fas fa-thumbtack"></i> first</span>' : ''}${p.active === false ? ' <span class="hidden-tag" title="Unticked on the Supplier page — not shown in the store"><i class="fas fa-eye-slash"></i> Hidden</span>' : ''}</td>
         <td>${esc(p.category)}</td>
         <td><strong style="color:#1560f0;">৳${p.price.toLocaleString()}</strong>${p.originalPrice ? `<br><s style="color:#999;font-size:0.75rem;">৳${p.originalPrice.toLocaleString()}</s>` : ''}</td>
         <td>${badgeHTML}</td>
@@ -663,8 +663,44 @@ function resetProductForm() {
 // if it is already linked to that supplier ID.
 let supplierProducts = [];
 
+// The store product linked to a supplier ID, preferring one that is shown.
 function linkedStoreProduct(supplierId) {
-  return allProducts.find(p => String(p.botProductKey || '').trim() === String(supplierId));
+  const all = allProducts.filter(p => String(p.botProductKey || '').trim() === String(supplierId));
+  return all.find(p => p.active !== false) || all[0];
+}
+
+function isConnected(supplierId) {
+  const p = linkedStoreProduct(supplierId);
+  return !!(p && p.active !== false);
+}
+
+// Tick = show in the store (creates the product the first time).
+// Untick = hide from the store; nothing is deleted.
+async function toggleSupplierProduct(supplierId, checkbox) {
+  const connected = checkbox.checked;
+  checkbox.disabled = true;
+  try {
+    const res = await fetch(`/api/supplier/products/${encodeURIComponent(supplierId)}/connect`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ connected })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.status === 401) throw new Error('Session expired — log in again');
+    if (!res.ok) throw new Error(data.error || `Error ${res.status}`);
+
+    const storeRes = await fetch('/api/products');
+    if (storeRes.ok) allProducts = await storeRes.json();
+    renderSupplierProducts();
+    if (!connected) showToast('স্টোর থেকে সরানো হয়েছে (ডিলিট হয়নি — আবার টিক দিলে ফিরে আসবে)', 'success');
+    else if (data.created) showToast('স্টোরে যোগ হয়েছে — দাম, ছবি ও ক্যাটাগরি ঠিক করতে Edit চাপুন', 'success');
+    else showToast('আবার স্টোরে দেখানো হচ্ছে', 'success');
+  } catch (e) {
+    checkbox.checked = !connected;
+    showToast(e.message || 'Failed', 'error');
+  } finally {
+    checkbox.disabled = false;
+  }
 }
 
 function supplierStockLabel(p) {
@@ -712,32 +748,41 @@ function renderSupplierProducts() {
 
   if (!supplierProducts.length) {
     select.innerHTML = '<option value="">— No supplier products —</option>';
-    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:30px;color:#999;">No supplier products</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:30px;color:#999;">No supplier products</td></tr>';
     return;
   }
 
   select.innerHTML = '<option value="">— Select a supplier product —</option>' + supplierProducts.map(p => {
-    const linked = linkedStoreProduct(p.id);
     const stock = p.stock === null ? '∞' : (p.inStock && p.stock > 0 ? p.stock : 'out');
-    return `<option value="${esc(p.id)}">#${esc(p.id)} · ${esc(p.name)} · ৳${Number(p.price).toLocaleString()} · stock ${esc(stock)}${linked ? ' · ✓ in store' : ''}</option>`;
+    return `<option value="${esc(p.id)}">#${esc(p.id)} · ${esc(p.name)} · ৳${Number(p.price).toLocaleString()} · stock ${esc(stock)}${isConnected(p.id) ? ' · ✓ in store' : ''}</option>`;
   }).join('');
   select.disabled = false;
   btn.disabled = false;
 
   tbody.innerHTML = supplierProducts.map(p => {
     const linked = linkedStoreProduct(p.id);
+    const on = isConnected(p.id);
+    const id = esc(p.id);
     return `
-      <tr>
-        <td>#${esc(p.id)}</td>
+      <tr class="${on ? 'sup-row-on' : ''}">
+        <td>
+          <label class="sup-tick" title="${on ? 'Untick to remove from store' : 'Tick to add to store'}">
+            <input type="checkbox" ${on ? 'checked' : ''} onchange="toggleSupplierProduct('${id}', this)"
+                   aria-label="${on ? 'Remove' : 'Add'} ${esc(p.name)} ${on ? 'from' : 'to'} store">
+          </label>
+        </td>
+        <td>#${id}</td>
         <td><strong>${esc(p.name)}</strong></td>
         <td>৳${Number(p.price).toLocaleString()}</td>
         <td>${supplierStockLabel(p)}</td>
         <td>${linked
-          ? `<span class="sup-linked"><i class="fas fa-check-circle"></i> ${esc(linked.name)}<small>৳${Number(linked.price).toLocaleString()} · ${linked.deliveryType === 'personal' ? 'Personal (auto)' : 'Shared (manual)'}</small></span>`
+          ? (on
+              ? `<span class="sup-linked"><i class="fas fa-check-circle"></i> ${esc(linked.name)}<small>৳${Number(linked.price).toLocaleString()} · ${linked.deliveryType === 'personal' ? 'Personal (auto)' : 'Shared (manual)'}</small></span>`
+              : `<span class="sup-off"><i class="fas fa-eye-slash"></i> Hidden<small>${esc(linked.name)}</small></span>`)
           : '<span style="color:#ccc;">—</span>'}</td>
-        <td><button class="btn btn-primary btn-sm" type="button" onclick="selectSupplierProduct('${esc(p.id)}')">
-          ${linked ? '<i class="fas fa-pen"></i> Open' : '<i class="fas fa-plus"></i> Select'}
-        </button></td>
+        <td>${linked
+          ? `<button class="btn btn-sm sup-edit" type="button" onclick="selectSupplierProduct('${id}')"><i class="fas fa-pen"></i> Edit</button>`
+          : `<button class="btn btn-primary btn-sm" type="button" onclick="selectSupplierProduct('${id}')"><i class="fas fa-plus"></i> Select</button>`}</td>
       </tr>`;
   }).join('');
 }
