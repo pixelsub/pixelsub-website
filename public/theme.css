@@ -173,6 +173,10 @@ a, button, [role="button"], .category-card, .product-card, .product-image, label
 .acct-order-total { font-weight: 800; color: var(--ink); }
 .info-card .acct-order .os-items { margin-top: 4px; list-style: none; padding-left: 0; }
 .acct-note { margin: 12px 0 0; font-size: .85rem; color: var(--text-muted); }
+.acct-invoice { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 14px; padding-top: 14px; border-top: 1px dashed var(--line); }
+.info-card .acct-invoice a.os-btn { padding: 9px 16px; font-size: .9rem; color: var(--ink); }
+.acct-invoice .os-btn i { color: var(--primary); }
+.acct-invoice span { font-size: .82rem; color: var(--text-muted); }
 
 /* Order tracking stepper */
 .trk { list-style: none; display: grid; grid-template-columns: repeat(4, 1fr); margin: 16px 0 18px; padding: 0; position: relative; }
