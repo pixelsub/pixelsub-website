@@ -634,6 +634,55 @@ h1, h2, h3, h4, .logo span, .hero-text-overlay h1 {
 .os-btn:hover { background: var(--primary-dark); }
 .os-btn-light { background: #fff; color: var(--ink); border: 1px solid var(--line); box-shadow: none; }
 .os-btn-light:hover { background: var(--bg-secondary); }
+button.os-btn { border: 0; font: inherit; font-weight: 700; cursor: pointer; }
+.os-section-title { display: flex; align-items: center; gap: 8px; font-size: 1rem; font-weight: 800; margin: 26px 0 12px; color: var(--ink); }
+.os-section-title i { color: var(--primary); }
+
+/* ---------- Invoice (order page) ---------- */
+.inv { border: 1px solid var(--line); border-radius: 16px; padding: 22px; background: #fff; }
+.inv-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; padding-bottom: 18px; border-bottom: 2px solid var(--primary); }
+.inv-brand { display: flex; align-items: center; gap: 10px; }
+.inv-brand img { border-radius: 10px; }
+.inv-brand strong { display: block; font-size: 1.15rem; font-weight: 800; color: var(--ink); }
+.inv-brand span { font-size: .8rem; color: var(--text-muted); }
+.inv-title { text-align: right; display: grid; justify-items: end; gap: 2px; }
+.inv-title h2 { margin: 0; font-size: 1.35rem; font-weight: 800; letter-spacing: .14em; color: var(--primary); }
+.inv-title > span { color: var(--text-muted); font-weight: 600; font-size: .9rem; }
+.inv-stamp { margin-top: 6px; font-size: .72rem; font-weight: 800; letter-spacing: .12em; padding: 4px 10px; border-radius: 6px; border: 2px solid; }
+.inv-stamp.is-paid { color: #15803d; border-color: #22c55e; background: #f0fdf4; }
+.inv-stamp.is-due { color: #b45309; border-color: #f59e0b; background: #fffbeb; }
+.inv-meta { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; padding: 18px 0; }
+.inv-meta h4 { margin: 0 0 6px; font-size: .72rem; text-transform: uppercase; letter-spacing: .1em; color: var(--text-muted); }
+.inv-meta p { margin: 2px 0; font-size: .9rem; color: var(--ink); word-break: break-word; }
+.inv-meta p span { display: inline-block; min-width: 82px; color: var(--text-muted); }
+.inv-table-wrap { overflow-x: auto; }
+.inv-table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+.inv-table th { text-align: left; font-size: .72rem; text-transform: uppercase; letter-spacing: .08em; color: var(--text-muted); background: var(--bg-secondary); padding: 10px; }
+.inv-table td { padding: 12px 10px; border-bottom: 1px solid var(--line); vertical-align: top; color: var(--ink); }
+.inv-table .inv-num { text-align: right; white-space: nowrap; }
+.inv-n { color: var(--text-muted); width: 28px; }
+.inv-sub { display: block; font-size: .8rem; color: var(--text-muted); margin-top: 2px; }
+.inv-totals { margin: 14px 0 0 auto; max-width: 280px; display: grid; gap: 6px; }
+.inv-totals > div { display: flex; justify-content: space-between; font-size: .92rem; color: var(--text-muted); }
+.inv-grand { padding-top: 8px; border-top: 2px solid var(--ink); font-weight: 800; font-size: 1.05rem !important; color: var(--ink) !important; }
+.inv-note { margin: 18px 0 0; font-size: .82rem; color: var(--text-muted); text-align: center; }
+@media (max-width: 560px) {
+  .inv { padding: 16px; }
+  .inv-top { flex-direction: column; }
+  .inv-title { text-align: left; justify-items: start; }
+  .inv-meta { grid-template-columns: 1fr; }
+  .inv-n, .inv-price { display: none; }
+  .inv-table td, .inv-table th { padding-left: 6px; padding-right: 6px; }
+}
+@media print {
+  .header, .os-hero, .os-actions, .os-copy, .whatsapp-float, .scroll-top, .scroll-progress, #scrollTop { display: none !important; }
+  body, .checkout-page { background: #fff !important; padding: 0 !important; margin: 0 !important; }
+  .os-card { border: 0; box-shadow: none; }
+  .os-body { padding: 0; }
+  .inv { border: 0; padding: 0; }
+  .os-items > li, .inv-table tr { break-inside: avoid; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
 
 /* ==========================================================================
    Premium Bangla hero — deep navy card, one blue CTA, glass trust tiles.

@@ -1469,10 +1469,17 @@ app.get('/api/order-status/:id', statusLimiter, async (req, res) => {
       paymentStatus: order.payment_status,
       total: parseFloat(order.total),
       createdAt: order.created_at,
+      // Invoice details. The token already proves this is the customer's own order.
+      paidAt: order.paid_at || null,
+      paymentMethod: order.payment_method || 'eps',
+      paymentRef: order.eps_txn_id || order.merchant_txn_id || '',
+      customer: { name: order.customer_name || '', email: order.customer_email || '', phone: order.customer_phone || '' },
       items: items.map((it, i) => {
         const d = delivery[i] || {};
         return {
           name: it.name, plan: it.plan, qty: it.qty, device: it.device ? (DEVICES[it.device]?.label || it.device) : null,
+          price: Number(it.price) || 0,
+          lineTotal: Number(it.lineTotal) || (Number(it.price) || 0) * (Number(it.qty) || 1),
           type: it.deliveryType || 'shared',
           delivered: d.status === 'delivered',
           // Account details are only revealed on a paid order.

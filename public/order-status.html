@@ -9,7 +9,7 @@
   <link rel="apple-touch-icon" href="favicon.png?v=3">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
   <link rel="stylesheet" href="style.css?v=20261130">
-  <link rel="stylesheet" href="theme.css?v=20261201r">
+  <link rel="stylesheet" href="theme.css?v=20261201i">
 
   <!-- Meta Pixel Code -->
   <script>
@@ -87,6 +87,63 @@
       }).join('')}</ul>`;
     }
 
+    const money = n => '৳' + Number(n || 0).toLocaleString('bn-BD', { maximumFractionDigits: 2 });
+    const when = d => d ? new Date(d).toLocaleString('en-GB', { timeZone: 'Asia/Dhaka', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+
+    // Printable invoice: who paid, what for, how much, and the payment reference.
+    function renderInvoice(order) {
+      const paid = order.paymentStatus === 'paid';
+      const c = order.customer || {};
+      const rows = order.items.map((it, i) => `
+        <tr>
+          <td class="inv-n">${i + 1}</td>
+          <td><strong>${esc(it.name)}</strong>${[it.plan, it.device].filter(Boolean).length ? `<span class="inv-sub">${esc([it.plan, it.device].filter(Boolean).join(' · '))}</span>` : ''}</td>
+          <td class="inv-num">${it.qty}</td>
+          <td class="inv-num inv-price">${money(it.price)}</td>
+          <td class="inv-num">${money(it.lineTotal)}</td>
+        </tr>`).join('');
+      return `
+        <div class="inv">
+          <div class="inv-top">
+            <div class="inv-brand">
+              <img src="logo.png" alt="" width="40" height="40">
+              <div><strong>PixelSub</strong><span>pixelsub.shop</span></div>
+            </div>
+            <div class="inv-title">
+              <h2>INVOICE</h2>
+              <span>#PS-${String(order.id).padStart(5, '0')}</span>
+              <span class="inv-stamp ${paid ? 'is-paid' : 'is-due'}">${paid ? 'PAID' : 'UNPAID'}</span>
+            </div>
+          </div>
+          <div class="inv-meta">
+            <div>
+              <h4>Billed to</h4>
+              <p><strong>${esc(c.name) || '—'}</strong></p>
+              ${c.email ? `<p>${esc(c.email)}</p>` : ''}
+              ${c.phone ? `<p>${esc(c.phone)}</p>` : ''}
+            </div>
+            <div>
+              <h4>Details</h4>
+              <p><span>Order date</span> ${esc(when(order.createdAt))}</p>
+              ${order.paidAt ? `<p><span>Paid on</span> ${esc(when(order.paidAt))}</p>` : ''}
+              <p><span>Payment</span> ${esc(String(order.paymentMethod || 'eps').toUpperCase())}</p>
+              ${order.paymentRef ? `<p><span>Ref</span> ${esc(order.paymentRef)}</p>` : ''}
+            </div>
+          </div>
+          <div class="inv-table-wrap">
+            <table class="inv-table">
+              <thead><tr><th class="inv-n">#</th><th>Item</th><th class="inv-num">Qty</th><th class="inv-num inv-price">Price</th><th class="inv-num">Amount</th></tr></thead>
+              <tbody>${rows}</tbody>
+            </table>
+          </div>
+          <div class="inv-totals">
+            <div><span>Subtotal</span><span>${money(order.total)}</span></div>
+            <div class="inv-grand"><span>Total${paid ? ' paid' : ''}</span><span>${money(order.total)}</span></div>
+          </div>
+          <p class="inv-note">ধন্যবাদ PixelSub থেকে কেনার জন্য। কোনো সমস্যা হলে অর্ডার নম্বরসহ হোয়াটসঅ্যাপে যোগাযোগ করুন।</p>
+        </div>`;
+    }
+
     function render(order) {
       let top;
       let keepPolling = false;
@@ -106,14 +163,18 @@
         top = hero('bad', 'fa-circle-xmark', 'Payment Not Completed', 'কোনো টাকা কাটা হয়নি। আবার চেষ্টা করতে পারেন — আপনার কার্ট সংরক্ষিত আছে।');
       }
 
-      const actions = order.paymentStatus === 'paid' || order.paymentStatus === 'unpaid'
-        ? `<a href="index.html" class="os-btn os-btn-light"><i class="fas fa-store"></i> Continue Shopping</a>`
+      const paid = order.paymentStatus === 'paid';
+      const actions = paid || order.paymentStatus === 'unpaid'
+        ? `${paid ? '<button type="button" class="os-btn" id="invPrint"><i class="fas fa-file-arrow-down"></i> Download / Print Invoice</button>' : ''}<a href="index.html" class="os-btn os-btn-light"><i class="fas fa-store"></i> Continue Shopping</a>`
         : `<a href="checkout.html" class="os-btn"><i class="fas fa-rotate-right"></i> Try Again</a><a href="index.html" class="os-btn os-btn-light">Back to Shop</a>`;
 
       root.innerHTML = `
         ${top}
         <div class="os-body">
-          <div class="os-order-id">অর্ডার <strong>#${order.id}</strong> · ৳${Number(order.total).toLocaleString('bn-BD')}</div>
+          ${paid || order.paymentStatus === 'unpaid'
+            ? renderInvoice(order)
+            : `<div class="os-order-id">অর্ডার <strong>#${order.id}</strong> · ${money(order.total)}</div>`}
+          <h3 class="os-section-title"><i class="fas fa-box-open"></i> ডেলিভারি</h3>
           ${renderItems(order)}
           <div class="os-actions">${actions}</div>
         </div>`;
@@ -152,6 +213,11 @@
         if (++polls < 60) pollTimer = setTimeout(load, 5000);
       }
     }
+
+    // "Save as PDF" is in the browser's print dialog on phones and computers.
+    document.addEventListener('click', e => {
+      if (e.target.closest('#invPrint')) window.print();
+    });
 
     document.addEventListener('click', e => {
       const btn = e.target.closest('.os-copy');
