@@ -266,6 +266,8 @@ async function initDB() {
         created_at TIMESTAMP DEFAULT NOW()
       );
       ALTER TABLE orders ADD COLUMN IF NOT EXISTS customer_id INTEGER;
+      -- Optional phone the customer adds in My Account; used on new orders.
+      ALTER TABLE customers ADD COLUMN IF NOT EXISTS phone VARCHAR(30) DEFAULT '';
       -- Orders placed before EPS were confirmed by hand; do not show them as unpaid.
       UPDATE orders SET payment_status = 'paid' WHERE payment_status IS NULL OR (payment_status = 'unpaid' AND merchant_txn_id IS NULL);
 
@@ -477,7 +479,10 @@ const accountLimiter = rateLimit({
   message: { error: 'Too many attempts. Please try again in 15 minutes.' }
 });
 
-const publicCustomer = c => ({ id: c.id, name: c.name, email: c.email, hasPassword: !!c.password_hash, google: !!c.google_id });
+const publicCustomer = c => ({
+  id: c.id, name: c.name, email: c.email, phone: c.phone || '',
+  hasPassword: !!c.password_hash, google: !!c.google_id, createdAt: c.created_at || null
+});
 
 // New session id on sign-in so a cookie planted before login can't be reused.
 function signInCustomer(req, customerId) {
@@ -551,6 +556,45 @@ app.get('/api/account/me', async (req, res) => {
     const found = await pool.query('SELECT * FROM customers WHERE id = $1', [req.session.customerId]);
     res.json({ customer: found.rows[0] ? publicCustomer(found.rows[0]) : null });
   } catch (e) { res.status(500).json({ error: 'Could not load account.' }); }
+});
+
+// Profile edit: name and phone. Email stays fixed (it identifies the account).
+app.put('/api/account/profile', accountLimiter, async (req, res) => {
+  try {
+    if (!req.session.customerId) return res.status(401).json({ error: 'Please sign in.' });
+    const name = String(req.body.name || '').trim().slice(0, 255);
+    const phone = String(req.body.phone || '').trim().slice(0, 30);
+    if (!name) return res.status(400).json({ error: 'নাম খালি রাখা যাবে না।' });
+    if (phone && !/^\+?[0-9][0-9 -]{6,20}$/.test(phone)) return res.status(400).json({ error: 'সঠিক ফোন নম্বর দিন।' });
+    const saved = await pool.query('UPDATE customers SET name = $1, phone = $2 WHERE id = $3 RETURNING *', [name, phone, req.session.customerId]);
+    if (!saved.rows[0]) return res.status(404).json({ error: 'Account not found.' });
+    res.json(publicCustomer(saved.rows[0]));
+  } catch (e) {
+    console.error('Profile update failed:', e.message);
+    res.status(500).json({ error: 'Could not save. Please try again.' });
+  }
+});
+
+// Change password. Accounts made with Google have none yet, so they can set
+// one without a current password; everyone else must give the current one.
+app.post('/api/account/password', accountLimiter, async (req, res) => {
+  try {
+    if (!req.session.customerId) return res.status(401).json({ error: 'Please sign in.' });
+    const current = String(req.body.current || '');
+    const next = String(req.body.next || '');
+    if (next.length < 8) return res.status(400).json({ error: 'নতুন পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের হতে হবে।' });
+    const c = (await pool.query('SELECT * FROM customers WHERE id = $1', [req.session.customerId])).rows[0];
+    if (!c) return res.status(404).json({ error: 'Account not found.' });
+    if (c.password_hash && !(await bcrypt.compare(current, c.password_hash))) {
+      return res.status(400).json({ error: 'বর্তমান পাসওয়ার্ড ঠিক নেই।' });
+    }
+    const hash = await bcrypt.hash(next, 10);
+    await pool.query('UPDATE customers SET password_hash = $1 WHERE id = $2', [hash, c.id]);
+    res.json({ success: true });
+  } catch (e) {
+    console.error('Password change failed:', e.message);
+    res.status(500).json({ error: 'Could not change the password. Please try again.' });
+  }
 });
 
 // Only orders placed while signed in to this account. Matching by email alone
@@ -1113,15 +1157,16 @@ app.post('/api/orders', orderLimiter, async (req, res) => {
     const { customerPhone, note, items } = req.body;
 
     // --- Customer details come from the signed-in account ---
-    const account = (await pool.query('SELECT name, email FROM customers WHERE id = $1', [req.session.customerId])).rows[0];
+    const account = (await pool.query('SELECT name, email, phone FROM customers WHERE id = $1', [req.session.customerId])).rows[0];
     if (!account) {
       delete req.session.customerId;
       return res.status(401).json({ error: 'Please sign in to place an order.', needLogin: true });
     }
     const email = account.email;
     const name = String(account.name || '').trim() || email.split('@')[0];
-    // Phone is optional now that checkout has no details form.
-    const phone = String(customerPhone || '').trim();
+    // Phone is optional now that checkout has no details form; the one saved
+    // in My Account is used when the request has none.
+    const phone = String(customerPhone || account.phone || '').trim();
     if (!Array.isArray(items) || items.length === 0) {
       return res.status(400).json({ error: 'Your cart is empty.' });
     }

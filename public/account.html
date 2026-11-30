@@ -9,7 +9,7 @@
   <link rel="apple-touch-icon" href="favicon.png?v=3">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
   <link rel="stylesheet" href="style.css?v=20261130">
-  <link rel="stylesheet" href="theme.css?v=20261201n">
+  <link rel="stylesheet" href="theme.css?v=20261201p">
 </head>
 <body>
   <header class="header" id="header">
@@ -26,26 +26,106 @@
     </div>
   </header>
 
-  <section class="checkout-page">
-    <div class="container info-wrap">
-      <div class="info-card acct-head">
-        <div>
-          <h1>My Account</h1>
-          <p class="acct-who" id="acctWho">…</p>
+  <section class="checkout-page acct-page">
+    <div class="container acct-wrap">
+
+      <!-- Profile banner -->
+      <div class="acct-banner">
+        <div class="acct-banner-glow" aria-hidden="true"></div>
+        <div class="acct-id">
+          <div class="acct-avatar" id="acctAvatar" aria-hidden="true">P</div>
+          <div class="acct-id-text">
+            <span class="acct-hello">স্বাগতম 👋</span>
+            <h1 id="acctName">…</h1>
+            <p><i class="far fa-envelope"></i> <span id="acctEmail"></span></p>
+            <div class="acct-badges" id="acctBadges"></div>
+          </div>
         </div>
         <button type="button" class="acct-logout" id="logoutBtn"><i class="fas fa-right-from-bracket"></i> Sign out</button>
       </div>
 
-      <div class="info-card" style="margin-top:18px;">
-        <div class="acct-orders-head">
-          <h2 style="margin:0;">My Orders</h2>
-          <div class="tabs acct-tabs" id="orderTabs" role="tablist" aria-label="Order filter">
-            <button type="button" class="tab active" data-f="all">All</button>
-            <button type="button" class="tab" data-f="active">In Progress</button>
-            <button type="button" class="tab" data-f="delivered">Delivered</button>
+      <!-- Stats -->
+      <div class="acct-stats" id="acctStats">
+        <div class="acct-stat"><span class="acct-stat-ic is-blue"><i class="fas fa-bag-shopping"></i></span><div><strong data-k="total">0</strong><span>মোট অর্ডার</span></div></div>
+        <div class="acct-stat"><span class="acct-stat-ic is-green"><i class="fas fa-circle-check"></i></span><div><strong data-k="delivered">0</strong><span>ডেলিভারি হয়েছে</span></div></div>
+        <div class="acct-stat"><span class="acct-stat-ic is-amber"><i class="fas fa-hourglass-half"></i></span><div><strong data-k="active">0</strong><span>চলমান</span></div></div>
+        <div class="acct-stat"><span class="acct-stat-ic is-violet"><i class="fas fa-wallet"></i></span><div><strong data-k="spent">৳০</strong><span>মোট খরচ</span></div></div>
+      </div>
+
+      <!-- Section switch -->
+      <div class="acct-nav" role="tablist" aria-label="Account sections">
+        <button type="button" class="acct-nav-btn active" data-pane="orders" role="tab" aria-selected="true"><i class="fas fa-receipt"></i> My Orders</button>
+        <button type="button" class="acct-nav-btn" data-pane="profile" role="tab" aria-selected="false"><i class="fas fa-user-gear"></i> Profile</button>
+        <button type="button" class="acct-nav-btn" data-pane="help" role="tab" aria-selected="false"><i class="fas fa-headset"></i> Help</button>
+      </div>
+
+      <!-- Orders -->
+      <div class="acct-pane" id="pane-orders">
+        <div class="info-card acct-card">
+          <div class="acct-orders-head">
+            <h2>My Orders</h2>
+            <div class="tabs acct-tabs" id="orderTabs" role="tablist" aria-label="Order filter">
+              <button type="button" class="tab active" data-f="all">All</button>
+              <button type="button" class="tab" data-f="active">In Progress</button>
+              <button type="button" class="tab" data-f="delivered">Delivered</button>
+            </div>
           </div>
+          <label class="acct-search">
+            <i class="fas fa-magnifying-glass"></i>
+            <input type="search" id="orderSearch" placeholder="অর্ডার নম্বর বা প্রোডাক্টের নাম দিয়ে খুঁজুন…" autocomplete="off">
+          </label>
+          <div id="ordersList"><p class="acct-empty">লোড হচ্ছে…</p></div>
         </div>
-        <div id="ordersList"><p class="acct-empty">লোড হচ্ছে…</p></div>
+      </div>
+
+      <!-- Profile settings -->
+      <div class="acct-pane" id="pane-profile" hidden>
+        <div class="acct-grid">
+          <form class="info-card acct-card acct-form" id="profileForm" novalidate>
+            <h2><i class="fas fa-id-card"></i> প্রোফাইল তথ্য</h2>
+            <label>নাম<input type="text" id="pfName" maxlength="255" required></label>
+            <label>ইমেইল<input type="email" id="pfEmail" disabled></label>
+            <label>ফোন নম্বর <small>(ঐচ্ছিক — ইনভয়েসে দেখাবে)</small><input type="tel" id="pfPhone" maxlength="30" placeholder="01XXXXXXXXX"></label>
+            <p class="acct-msg" id="profileMsg" role="status"></p>
+            <button type="submit" class="os-btn"><i class="fas fa-floppy-disk"></i> Save Changes</button>
+          </form>
+
+          <form class="info-card acct-card acct-form" id="passwordForm" novalidate>
+            <h2><i class="fas fa-lock"></i> <span id="pwTitle">পাসওয়ার্ড বদলান</span></h2>
+            <p class="acct-hint" id="pwHint" hidden>আপনি Google দিয়ে লগইন করেছেন। চাইলে একটা পাসওয়ার্ড সেট করুন, তাহলে ইমেইল দিয়েও লগইন করতে পারবেন।</p>
+            <label id="pwCurrentWrap">বর্তমান পাসওয়ার্ড<input type="password" id="pwCurrent" autocomplete="current-password"></label>
+            <label>নতুন পাসওয়ার্ড<input type="password" id="pwNext" autocomplete="new-password" minlength="8" placeholder="কমপক্ষে ৮ অক্ষর"></label>
+            <label>নতুন পাসওয়ার্ড আবার<input type="password" id="pwConfirm" autocomplete="new-password"></label>
+            <p class="acct-msg" id="pwMsg" role="status"></p>
+            <button type="submit" class="os-btn"><i class="fas fa-key"></i> <span id="pwBtn">Update Password</span></button>
+          </form>
+        </div>
+      </div>
+
+      <!-- Help -->
+      <div class="acct-pane" id="pane-help" hidden>
+        <div class="acct-grid">
+          <a class="info-card acct-card acct-help acct-help-wa" id="helpWhatsapp" href="#" target="_blank" rel="noopener">
+            <span class="acct-help-ic"><i class="fab fa-whatsapp"></i></span>
+            <div><h3>WhatsApp সাপোর্ট</h3><p id="helpWaNumber">অর্ডার নিয়ে যেকোনো সমস্যায় সরাসরি চ্যাট করুন।</p></div>
+            <i class="fas fa-arrow-right acct-help-go"></i>
+          </a>
+          <a class="info-card acct-card acct-help" href="warranty.html">
+            <span class="acct-help-ic is-blue"><i class="fas fa-shield-halved"></i></span>
+            <div><h3>ওয়ারেন্টি পলিসি</h3><p>কোন প্রোডাক্টে কত দিনের ওয়ারেন্টি, জেনে নিন।</p></div>
+            <i class="fas fa-arrow-right acct-help-go"></i>
+          </a>
+          <a class="info-card acct-card acct-help" href="refund.html">
+            <span class="acct-help-ic is-amber"><i class="fas fa-rotate-left"></i></span>
+            <div><h3>রিফান্ড পলিসি</h3><p>রিফান্ড কখন ও কীভাবে পাবেন।</p></div>
+            <i class="fas fa-arrow-right acct-help-go"></i>
+          </a>
+          <a class="info-card acct-card acct-help" href="index.html#how-to-order">
+            <span class="acct-help-ic is-violet"><i class="fas fa-list-check"></i></span>
+            <div><h3>কীভাবে অর্ডার করবেন</h3><p>ধাপে ধাপে অর্ডার করার নিয়ম।</p></div>
+            <i class="fas fa-arrow-right acct-help-go"></i>
+          </a>
+        </div>
       </div>
     </div>
   </section>
@@ -53,9 +133,12 @@
   <script>
     const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const fmtDate = d => d ? new Date(d).toLocaleString('bn-BD', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '';
+    const money = n => '৳' + Number(n || 0).toLocaleString('bn-BD', { maximumFractionDigits: 0 });
     let orders = [];
     let filter = 'all';
+    let query = '';
     let timer = null;
+    let me = null;
 
     // Where the order is: 0 placed, 1 paid, 2 preparing, 3 delivered.
     function stage(o) {
@@ -105,22 +188,57 @@
       return `<li><div class="os-item-top"><div><strong>${esc(it.name)}</strong>${it.plan ? `<span class="os-meta"> · ${esc(it.plan)}</span>` : ''}${it.device ? `<span class="os-meta"> · ${esc(it.device)}</span>` : ''}<span class="os-meta"> × ${it.qty}</span></div>${state}</div>${details}</li>`;
     }
 
+    function statusChip(o) {
+      if (failed(o)) return '<span class="acct-chip is-bad">Cancelled</span>';
+      if (o.status === 'delivered') return '<span class="acct-chip is-ok">Delivered</span>';
+      if (o.paymentStatus === 'paid') return '<span class="acct-chip is-wait">In Progress</span>';
+      return '<span class="acct-chip">Awaiting payment</span>';
+    }
+
+    function renderStats() {
+      const paid = orders.filter(o => o.paymentStatus === 'paid');
+      const set = (k, v) => { const el = document.querySelector(`#acctStats [data-k="${k}"]`); if (el) el.textContent = v; };
+      set('total', orders.length.toLocaleString('bn-BD'));
+      set('delivered', orders.filter(o => o.status === 'delivered').length.toLocaleString('bn-BD'));
+      set('active', orders.filter(o => inProgress(o) && o.paymentStatus === 'paid').length.toLocaleString('bn-BD'));
+      set('spent', money(paid.reduce((s, o) => s + Number(o.total || 0), 0)));
+    }
+
+    function matches(o) {
+      if (!query) return true;
+      const q = query.toLowerCase().replace(/^#/, '');
+      return String(o.id).includes(q) || o.items.some(it => String(it.name || '').toLowerCase().includes(q));
+    }
+
     function render() {
+      renderStats();
       const list = document.getElementById('ordersList');
       if (!orders.length) {
-        list.innerHTML = '<p class="acct-empty">এখনো কোনো অর্ডার নেই। লগইন থাকা অবস্থায় যে অর্ডার করবেন, সেগুলো এখানে দেখাবে।</p><a href="index.html#all-products" class="os-btn" style="margin-top:12px;">Browse Products</a>';
+        list.innerHTML = `
+          <div class="acct-emptybox">
+            <span class="acct-emptybox-ic"><i class="fas fa-bag-shopping"></i></span>
+            <h3>এখনো কোনো অর্ডার নেই</h3>
+            <p>লগইন থাকা অবস্থায় যে অর্ডার করবেন, সেগুলো এখানে দেখাবে — ডেলিভারির তথ্য আর ইনভয়েসসহ।</p>
+            <a href="index.html#all-products" class="os-btn"><i class="fas fa-store"></i> Browse Products</a>
+          </div>`;
         return;
       }
-      const shown = orders.filter(o => filter === 'all' || (filter === 'active' ? inProgress(o) : o.status === 'delivered'));
+      const shown = orders.filter(o => (filter === 'all' || (filter === 'active' ? inProgress(o) : o.status === 'delivered')) && matches(o));
       if (!shown.length) {
-        list.innerHTML = `<p class="acct-empty">${filter === 'active' ? 'চলমান কোনো অর্ডার নেই।' : 'এখনো কোনো অর্ডার ডেলিভারি হয়নি।'}</p>`;
+        list.innerHTML = `<p class="acct-empty">${query ? 'এই নামে বা নম্বরে কোনো অর্ডার পাওয়া যায়নি।' : filter === 'active' ? 'চলমান কোনো অর্ডার নেই।' : 'এখনো কোনো অর্ডার ডেলিভারি হয়নি।'}</p>`;
         return;
       }
       list.innerHTML = shown.map(o => `
         <div class="acct-order">
           <div class="acct-order-top">
-            <strong>Order #${o.id}</strong>
-            <span class="acct-order-total">৳${Number(o.total).toLocaleString('bn-BD')}</span>
+            <div class="acct-order-id">
+              <strong>Order #${o.id}</strong>
+              <span>${esc(fmtDate(o.createdAt))}</span>
+            </div>
+            <div class="acct-order-right">
+              ${statusChip(o)}
+              <span class="acct-order-total">${money(o.total)}</span>
+            </div>
           </div>
           ${tracking(o)}
           <ul class="os-items">${o.items.map(it => itemRow(o, it)).join('')}</ul>
@@ -139,12 +257,72 @@
       if (orders.some(inProgress)) timer = setTimeout(loadOrders, 15000);
     }
 
-    async function load() {
-      const me = await fetch('/api/account/me').then(r => r.json()).catch(() => ({}));
-      if (!me.customer) { location.replace('/login.html?next=/account.html'); return; }
-      document.getElementById('acctWho').textContent = `${me.customer.name} · ${me.customer.email}`;
-      loadOrders();
+    function showMe() {
+      const c = me;
+      const name = c.name || c.email.split('@')[0];
+      document.getElementById('acctName').textContent = name;
+      document.getElementById('acctEmail').textContent = c.email;
+      document.getElementById('acctAvatar').textContent = (name.trim()[0] || 'P').toUpperCase();
+      const badges = [];
+      if (c.createdAt) badges.push(`<span><i class="far fa-calendar"></i> মেম্বার ${esc(new Date(c.createdAt).toLocaleDateString('bn-BD', { month: 'long', year: 'numeric' }))} থেকে</span>`);
+      if (c.google) badges.push('<span><i class="fab fa-google"></i> Google</span>');
+      if (c.phone) badges.push(`<span><i class="fas fa-phone"></i> ${esc(c.phone)}</span>`);
+      document.getElementById('acctBadges').innerHTML = badges.join('');
+      document.getElementById('pfName').value = c.name || '';
+      document.getElementById('pfEmail').value = c.email;
+      document.getElementById('pfPhone').value = c.phone || '';
+      // Google-only accounts have no password yet: let them set one.
+      const noPw = !c.hasPassword;
+      document.getElementById('pwCurrentWrap').hidden = noPw;
+      document.getElementById('pwHint').hidden = !noPw;
+      document.getElementById('pwTitle').textContent = noPw ? 'পাসওয়ার্ড সেট করুন' : 'পাসওয়ার্ড বদলান';
+      document.getElementById('pwBtn').textContent = noPw ? 'Set Password' : 'Update Password';
     }
+
+    async function loadSupport() {
+      try {
+        const s = await fetch('/api/settings').then(r => r.ok ? r.json() : {});
+        const raw = String(s.whatsapp || '').trim();
+        const digits = raw.replace(/[^0-9]/g, '');
+        const card = document.getElementById('helpWhatsapp');
+        if (!digits) { card.hidden = true; return; }
+        const msg = 'হ্যালো, আমার PixelSub অ্যাকাউন্ট/অর্ডার নিয়ে সাহায্য দরকার।';
+        card.href = `https://wa.me/${digits}?text=${encodeURIComponent(msg)}`;
+        document.getElementById('helpWaNumber').textContent = (raw.startsWith('+') || !digits.startsWith('880') ? raw : '+' + digits) + ' — চ্যাট করতে চাপুন';
+      } catch (e) { /* the card keeps its default text */ }
+    }
+
+    async function load() {
+      const res = await fetch('/api/account/me').then(r => r.json()).catch(() => ({}));
+      if (!res.customer) { location.replace('/login.html?next=/account.html'); return; }
+      me = res.customer;
+      showMe();
+      loadOrders();
+      loadSupport();
+    }
+
+    function setMsg(id, text, ok) {
+      const el = document.getElementById(id);
+      el.textContent = text;
+      el.className = 'acct-msg ' + (ok ? 'is-ok' : 'is-bad');
+    }
+
+    // Section switch: Orders / Profile / Help. Remembered in the URL hash.
+    function showPane(name) {
+      if (!['orders', 'profile', 'help'].includes(name)) name = 'orders';
+      document.querySelectorAll('.acct-nav-btn').forEach(b => {
+        const on = b.dataset.pane === name;
+        b.classList.toggle('active', on);
+        b.setAttribute('aria-selected', on ? 'true' : 'false');
+      });
+      document.querySelectorAll('.acct-pane').forEach(p => { p.hidden = p.id !== 'pane-' + name; });
+      if (location.hash.slice(1) !== name) history.replaceState(null, '', '#' + name);
+    }
+    document.querySelector('.acct-nav').addEventListener('click', e => {
+      const b = e.target.closest('.acct-nav-btn');
+      if (b) showPane(b.dataset.pane);
+    });
+    showPane(location.hash.slice(1));
 
     document.getElementById('orderTabs').addEventListener('click', e => {
       const b = e.target.closest('.tab');
@@ -152,6 +330,53 @@
       filter = b.dataset.f;
       document.querySelectorAll('#orderTabs .tab').forEach(t => t.classList.toggle('active', t === b));
       render();
+    });
+
+    document.getElementById('orderSearch').addEventListener('input', e => {
+      query = e.target.value.trim();
+      render();
+    });
+
+    document.getElementById('profileForm').addEventListener('submit', async e => {
+      e.preventDefault();
+      const btn = e.target.querySelector('button[type="submit"]');
+      btn.disabled = true;
+      try {
+        const res = await fetch('/api/account/profile', {
+          method: 'PUT', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name: document.getElementById('pfName').value, phone: document.getElementById('pfPhone').value })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) { setMsg('profileMsg', data.error || 'সেভ করা যায়নি।', false); return; }
+        me = data;
+        showMe();
+        setMsg('profileMsg', 'সেভ হয়েছে ✓', true);
+      } catch (err) {
+        setMsg('profileMsg', 'ইন্টারনেট সংযোগ দেখে আবার চেষ্টা করুন।', false);
+      } finally { btn.disabled = false; }
+    });
+
+    document.getElementById('passwordForm').addEventListener('submit', async e => {
+      e.preventDefault();
+      const next = document.getElementById('pwNext').value;
+      if (next.length < 8) { setMsg('pwMsg', 'নতুন পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের হতে হবে।', false); return; }
+      if (next !== document.getElementById('pwConfirm').value) { setMsg('pwMsg', 'দুটো নতুন পাসওয়ার্ড মিলছে না।', false); return; }
+      const btn = e.target.querySelector('button[type="submit"]');
+      btn.disabled = true;
+      try {
+        const res = await fetch('/api/account/password', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ current: document.getElementById('pwCurrent').value, next })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) { setMsg('pwMsg', data.error || 'পাসওয়ার্ড বদলানো যায়নি।', false); return; }
+        e.target.reset();
+        me.hasPassword = true;
+        showMe();
+        setMsg('pwMsg', 'পাসওয়ার্ড আপডেট হয়েছে ✓', true);
+      } catch (err) {
+        setMsg('pwMsg', 'ইন্টারনেট সংযোগ দেখে আবার চেষ্টা করুন।', false);
+      } finally { btn.disabled = false; }
     });
 
     document.addEventListener('click', e => {
@@ -169,6 +394,7 @@
     });
 
     load();
-  </script>  <script src="motion.js?v=20261130" defer></script>
+  </script>
+  <script src="motion.js?v=20261130" defer></script>
 </body>
 </html>
