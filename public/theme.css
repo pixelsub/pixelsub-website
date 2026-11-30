@@ -358,9 +358,9 @@ h1, h2, h3, h4, .logo span, .hero-text-overlay h1 {
 .section-title { text-align: left; margin-bottom: 26px; }
 .section-title h2 { font-size: clamp(1.5rem, 3vw, 2rem); font-weight: 800; letter-spacing: -0.03em; }
 .section-title p { color: var(--text-muted); }
-/* Warranty and Why Choose headings sit centred, like How to Order. */
-#warranty .section-title, #why-choose-us .section-title { text-align: center; }
-#warranty .section-title p, #why-choose-us .section-title p { margin-left: auto; margin-right: auto; }
+/* Warranty, Why Choose and Reviews headings sit centred, like How to Order. */
+#warranty .section-title, #why-choose-us .section-title, #customer-reviews .section-title { text-align: center; }
+#warranty .section-title p, #why-choose-us .section-title p, #customer-reviews .section-title p { margin-left: auto; margin-right: auto; }
 
 .section-divider .line { background: var(--line); }
 .section-divider .label { font-weight: 800; color: var(--ink); letter-spacing: -0.02em; }
