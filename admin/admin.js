@@ -220,6 +220,10 @@ function addPlanRow(plan = {}) {
     <input type="text" class="plan-sublabel" placeholder="30 days access" value="${esc(plan.sublabel)}">
     <input type="number" class="plan-price" placeholder="Price" min="0" step="1" value="${plan.price ?? ''}">
     <input type="number" class="plan-original" placeholder="Was" min="0" step="1" value="${plan.originalPrice ?? ''}">
+    <select class="plan-delivery" title="Who delivers this plan">
+      <option value="auto"${plan.delivery === 'manual' ? '' : ' selected'}>🤖 Auto</option>
+      <option value="manual"${plan.delivery === 'manual' ? ' selected' : ''}>✋ Manual</option>
+    </select>
     <button type="button" class="repeat-remove" title="Remove"><i class="fas fa-trash"></i></button>
   `;
   row.querySelector('.repeat-remove').addEventListener('click', () => {
@@ -453,7 +457,8 @@ function collectPlans() {
     packageType: row.querySelector('.plan-package').value.trim(),
     sublabel: row.querySelector('.plan-sublabel').value.trim(),
     price: row.querySelector('.plan-price').value,
-    originalPrice: row.querySelector('.plan-original').value || null
+    originalPrice: row.querySelector('.plan-original').value || null,
+    delivery: row.querySelector('.plan-delivery').value
   })).filter(p => p.validity);
 }
 
@@ -512,12 +517,11 @@ async function toggleStock(id) {
 
 // ===== Product Form =====
 function initProductForm() {
-  // Lock/unlock "In stock" as the delivery type or supplier ID changes.
+  // Lock/unlock "In stock" as the supplier ID changes.
   const refreshStockLock = () => {
     const id = parseInt(document.getElementById('editProductId').value, 10);
     setStockControl(allProducts.find(p => p.id === id) || null);
   };
-  document.getElementById('pDeliveryType').addEventListener('change', refreshStockLock);
   document.getElementById('pBotKey').addEventListener('input', refreshStockLock);
 
   document.getElementById('productForm').addEventListener('submit', async (e) => {
@@ -536,7 +540,6 @@ function initProductForm() {
       bestSeller: document.getElementById('pBestSeller').checked,
       showFirst: document.getElementById('pShowFirst').checked,
       inStock: document.getElementById('pInStock').checked,
-      deliveryType: document.getElementById('pDeliveryType').value,
       botProductKey: document.getElementById('pBotKey').value.trim(),
       deviceSelect: document.getElementById('pDeviceSelect').checked
     };
@@ -630,10 +633,9 @@ async function editProduct(id) {
   document.getElementById('pBestSeller').checked = product.bestSeller;
   document.getElementById('pShowFirst').checked = product.showFirst === true;
   document.getElementById('pInStock').checked = product.inStock !== false;
-  document.getElementById('pDeliveryType').value = product.deliveryType === 'personal' ? 'personal' : 'shared';
   document.getElementById('pBotKey').value = product.botProductKey || '';
   document.getElementById('pDeviceSelect').checked = product.deviceSelect === true;
-  // After delivery type and supplier ID are filled, so the lock reads this product.
+  // After the supplier ID is filled, so the lock reads this product.
   setStockControl(product);
 
   document.getElementById('productFormTitle').textContent = 'Edit Product';
@@ -666,12 +668,11 @@ async function editProduct(id) {
 }
 
 // The form's "In stock" box is locked for supplier-linked products, and it
-// also locks while the form itself is set up as Personal + numeric supplier ID.
+// also locks while the form itself has a numeric supplier ID.
 function setStockControl(product) {
   const box = document.getElementById('pInStock');
   const note = document.getElementById('pStockNote');
-  const formLinked = document.getElementById('pDeliveryType').value === 'personal'
-    && /^\d+$/.test(document.getElementById('pBotKey').value.trim());
+  const formLinked = /^\d+$/.test(document.getElementById('pBotKey').value.trim());
   const linked = (product && 'supplierStock' in product) || formLinked;
   box.disabled = linked;
   if (!note) return;
@@ -820,7 +821,7 @@ function renderSupplierProducts() {
         <td>${supplierStockLabel(p)}</td>
         <td>${linked
           ? (on
-              ? `<span class="sup-linked"><i class="fas fa-check-circle"></i> ${esc(linked.name)}<small>৳${Number(linked.price).toLocaleString()} · ${linked.deliveryType === 'personal' ? 'Personal (auto)' : 'Shared (manual)'}</small></span>`
+              ? `<span class="sup-linked"><i class="fas fa-check-circle"></i> ${esc(linked.name)}<small>৳${Number(linked.price).toLocaleString()}</small></span>`
               : `<span class="sup-off"><i class="fas fa-eye-slash"></i> Hidden<small>${esc(linked.name)}</small></span>`)
           : '<span style="color:#ccc;">—</span>'}</td>
         <td>${linked
@@ -843,7 +844,6 @@ function selectSupplierProduct(id) {
   navigateTo('add-product'); // resets the form for a new product
   document.getElementById('pName').value = sp.name;
   document.getElementById('pPrice').value = sp.price || '';
-  document.getElementById('pDeliveryType').value = 'personal';
   document.getElementById('pBotKey').value = String(sp.id);
   document.getElementById('pInStock').checked = sp.stock === null || (sp.inStock && sp.stock > 0);
   setStockControl(null);

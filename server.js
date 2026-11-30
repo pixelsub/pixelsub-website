@@ -240,6 +240,9 @@ async function initDB() {
       -- Stock reported by the supplier bot for linked (personal) products:
       -- NULL = not supplier-managed, -1 = unlimited, otherwise units left.
       ALTER TABLE products ADD COLUMN IF NOT EXISTS supplier_stock INTEGER;
+      -- Per-plan delivery: 'auto' (bot) or 'manual' (admin). NULL on older
+      -- plans = "Shared" package is manual, everything else auto.
+      ALTER TABLE product_plans ADD COLUMN IF NOT EXISTS delivery_mode VARCHAR(10);
 
       -- Online payment (EPS) and delivery tracking. Old manual-payment columns
       -- (transaction_id, sender_number) stay so historic orders keep their data.
@@ -684,7 +687,7 @@ const DEVICES = {
   mac: { label: 'MacBook', mobile: false }
 };
 
-const { planAccess, lineDeliveryType } = require('./lib/delivery');
+const { PLAN_DELIVERY, planAccess, planDelivery, lineDeliveryType } = require('./lib/delivery');
 
 function mapProduct(row, req) {
   const isAdmin = !!(req && req.session && req.session.isAdmin);
@@ -720,7 +723,8 @@ function mapPlan(row) {
     sublabel: row.sublabel || '',
     price: parseFloat(row.price),
     originalPrice: row.original_price ? parseFloat(row.original_price) : null,
-    sortOrder: row.sort_order
+    sortOrder: row.sort_order,
+    delivery: planDelivery(row) // auto (bot) | manual (admin)
   };
 }
 
@@ -796,7 +800,7 @@ app.post('/api/products', requireAuth, async (req, res) => {
     const { name, category, price, originalPrice, image, badge, description, featured, bestSeller, showFirst, inStock, deliveryType, botProductKey, deviceSelect } = req.body;
     const result = await pool.query(
       'INSERT INTO products (name, category, price, original_price, image, badge, description, featured, best_seller, show_first, in_stock, delivery_type, bot_product_key, device_select) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING *',
-      [name || 'Untitled', category || 'software', price || 0, originalPrice || null, image || '', badge || null, description || '', featured || false, bestSeller || false, showFirst || false, inStock !== false, DELIVERY_TYPES.includes(deliveryType) ? deliveryType : 'shared', String(botProductKey || '').trim().slice(0, 255), deviceSelect === true]
+      [name || 'Untitled', category || 'software', price || 0, originalPrice || null, image || '', badge || null, description || '', featured || false, bestSeller || false, showFirst || false, inStock !== false, 'personal' /* delivery is chosen per plan now */, String(botProductKey || '').trim().slice(0, 255), deviceSelect === true]
     );
     const row = await applySupplierStock(result.rows[0]);
     res.json(mapProduct(row, req));
@@ -808,7 +812,7 @@ app.put('/api/products/:id', requireAuth, async (req, res) => {
     const { name, category, price, originalPrice, image, badge, description, featured, bestSeller, showFirst, inStock, deliveryType, botProductKey, deviceSelect } = req.body;
     const result = await pool.query(
       'UPDATE products SET name=$1, category=$2, price=$3, original_price=$4, image=$5, badge=$6, description=$7, featured=$8, best_seller=$9, show_first=$10, in_stock=$11, delivery_type=$12, bot_product_key=$13, device_select=$14 WHERE id=$15 RETURNING *',
-      [name, category, parseFloat(price) || 0, originalPrice ? parseFloat(originalPrice) : null, image, badge || null, description, featured || false, bestSeller || false, showFirst || false, inStock !== false, DELIVERY_TYPES.includes(deliveryType) ? deliveryType : 'shared', String(botProductKey || '').trim().slice(0, 255), deviceSelect === true, req.params.id]
+      [name, category, parseFloat(price) || 0, originalPrice ? parseFloat(originalPrice) : null, image, badge || null, description, featured || false, bestSeller || false, showFirst || false, inStock !== false, 'personal' /* delivery is chosen per plan now */, String(botProductKey || '').trim().slice(0, 255), deviceSelect === true, req.params.id]
     );
     if (result.rows.length === 0) return res.status(404).json({ error: 'Not found' });
     res.json(mapProduct(await applySupplierStock(result.rows[0]), req));
@@ -853,7 +857,7 @@ app.put('/api/products/:id/plans', requireAuth, async (req, res) => {
     for (let i = 0; i < plans.length; i++) {
       const p = plans[i];
       await client.query(
-        'INSERT INTO product_plans (product_id, validity, package_type, sublabel, price, original_price, sort_order) VALUES ($1,$2,$3,$4,$5,$6,$7)',
+        'INSERT INTO product_plans (product_id, validity, package_type, sublabel, price, original_price, sort_order, delivery_mode) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)',
         [
           productId,
           String(p.validity).trim().slice(0, 100),
@@ -861,7 +865,8 @@ app.put('/api/products/:id/plans', requireAuth, async (req, res) => {
           String(p.sublabel || '').trim().slice(0, 150),
           Number(p.price),
           p.originalPrice ? Number(p.originalPrice) : null,
-          i
+          i,
+          PLAN_DELIVERY.includes(p.delivery) ? p.delivery : 'auto'
         ]
       );
     }
@@ -1191,7 +1196,8 @@ app.post('/api/orders', orderLimiter, async (req, res) => {
         }
       }
 
-      // personal -> bot, shared -> admin; a "Shared" plan always goes to admin.
+      // The plan's Delivery setting decides: auto -> bot, manual -> admin.
+      // A product sold without plans goes to the bot.
       const deliveryType = lineDeliveryType(product, Number.isInteger(planId) ? planMap.get(planId) : null);
 
       total += unitPrice * qty;
@@ -1665,8 +1671,9 @@ async function getSupplierStockMap(maxAgeMs = 30000) {
   return map;
 }
 
-const isSupplierLinked = (row) =>
-  row.delivery_type === 'personal' && /^\d+$/.test(String(row.bot_product_key || '').trim());
+// Delivery is chosen per plan, so any product with a numeric Bot product key
+// is linked to the supplier.
+const isSupplierLinked = (row) => /^\d+$/.test(String(row.bot_product_key || '').trim());
 
 let lastStockSyncError = '';
 async function syncSupplierStock(maxAgeMs = 30000) {
