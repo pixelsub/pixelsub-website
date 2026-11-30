@@ -591,6 +591,24 @@ h1, h2, h3, h4, .logo span, .hero-text-overlay h1 {
 .eps-box h4 { font-size: .98rem; font-weight: 800; margin-bottom: 2px; }
 .eps-box p { font-size: .82rem; color: var(--text-secondary); margin: 0; }
 
+/* Checkout: who is ordering */
+.co-who { margin-bottom: 18px; }
+.co-who [hidden] { display: none !important; }
+.co-account { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.co-account-avatar { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; font-weight: 800; font-size: 1.2rem; color: #fff; background: linear-gradient(135deg, #3b82f6, #1d4ed8); }
+.co-account strong { display: block; color: var(--ink); }
+.co-account span:not(.co-account-avatar):not(.co-account-tag) { font-size: .86rem; color: var(--text-muted); }
+.co-account-tag { margin-left: auto; font-size: .75rem; font-weight: 700; padding: 4px 10px; border-radius: 999px; background: #dcfce7; color: #15803d; }
+.co-guest { display: grid; gap: 6px; }
+.co-guest-lead { margin: 0 0 8px; font-size: .88rem; color: var(--text-secondary); line-height: 1.6; }
+.co-guest-lead a { display: inline-block; font-weight: 700; color: var(--primary); }
+.co-guest label { margin-top: 6px; font-weight: 600; font-size: .88rem; color: var(--ink); }
+.co-guest label span { color: var(--red); }
+.co-guest input { min-height: 46px; padding: 0 14px; border: 1px solid var(--line); border-radius: 10px; font: inherit; background: #fff; transition: border-color .15s, box-shadow .15s; }
+.co-guest input:focus { border-color: var(--primary); box-shadow: 0 0 0 4px rgba(37,99,235,.1); outline: none; }
+.co-guest input.is-invalid { border-color: var(--red); box-shadow: 0 0 0 4px rgba(239,68,68,.12); }
+.co-guest-note { margin: 8px 0 0; font-size: .8rem; color: var(--text-muted); display: flex; gap: 8px; }
+.co-guest-note i { color: var(--primary); margin-top: 3px; }
 .co-steps { list-style: none; padding: 0; margin: 16px 0 0; display: grid; gap: 10px; }
 .co-steps li { display: flex; gap: 10px; font-size: .86rem; color: var(--text-secondary); }
 .co-steps i { color: var(--green); margin-top: 3px; }

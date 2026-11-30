@@ -9,7 +9,7 @@
   <link rel="apple-touch-icon" href="favicon.png?v=3">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
   <link rel="stylesheet" href="style.css?v=20261130">
-  <link rel="stylesheet" href="theme.css?v=20261201p">
+  <link rel="stylesheet" href="theme.css?v=20261201q">
 
   <!-- Meta Pixel Code -->
   <script>
@@ -70,6 +70,34 @@
       <div class="checkout-grid" id="checkoutGrid">
 
         <div>
+          <!-- Who is ordering: account summary when signed in, a short form for guests -->
+          <div class="checkout-card co-who" id="coWho">
+            <div class="checkout-card-header">
+              <h2><i class="fas fa-user"></i> আপনার তথ্য</h2>
+            </div>
+            <div class="checkout-card-body">
+              <div class="co-account" id="coAccount" hidden>
+                <span class="co-account-avatar" id="coAvatar">P</span>
+                <div><strong id="coAccName"></strong><span id="coAccEmail"></span></div>
+                <span class="co-account-tag"><i class="fas fa-circle-check"></i> Signed in</span>
+              </div>
+
+              <form class="co-guest" id="coGuest" hidden novalidate onsubmit="return false;">
+                <p class="co-guest-lead">
+                  লগইন ছাড়াই অর্ডার করুন। ডেলিভারির তথ্য পেমেন্টের পরের পেজে দেখাবে।
+                  <a href="/login.html?next=/checkout.html&reason=checkout">অ্যাকাউন্ট আছে? লগইন করুন</a>
+                </p>
+                <label for="gName">পুরো নাম <span>*</span></label>
+                <input type="text" id="gName" autocomplete="name" maxlength="255" placeholder="আপনার নাম">
+                <label for="gEmail">ইমেইল <span>*</span></label>
+                <input type="email" id="gEmail" autocomplete="email" maxlength="255" placeholder="you@example.com">
+                <label for="gPhone">ফোন / WhatsApp নম্বর <span>*</span></label>
+                <input type="tel" id="gPhone" autocomplete="tel" maxlength="30" placeholder="01XXXXXXXXX">
+                <p class="co-guest-note"><i class="fas fa-circle-info"></i> সমস্যা হলে আমরা এই নম্বরে যোগাযোগ করব। পেমেন্টের পর অর্ডার পেজের লিংকটি সেভ করে রাখুন।</p>
+              </form>
+            </div>
+          </div>
+
           <div class="checkout-card">
             <div class="checkout-card-header">
               <h2><i class="fas fa-credit-card"></i> Payment</h2>
@@ -125,6 +153,19 @@
   <script>
     let products = [];
     let cart = JSON.parse(localStorage.getItem('pixelsub_cart')) || [];
+    let signedIn = false;
+
+    // Guest details, checked here for a quick message; the server checks again.
+    function guestDetails() {
+      const get = id => document.getElementById(id).value.trim();
+      const d = { name: get('gName'), email: get('gEmail').toLowerCase(), phone: get('gPhone') };
+      document.querySelectorAll('.co-guest input').forEach(i => i.classList.remove('is-invalid'));
+      const bad = (id, msg) => { const el = document.getElementById(id); el.classList.add('is-invalid'); el.focus(); return { error: msg }; };
+      if (!d.name) return bad('gName', 'আপনার নাম লিখুন।');
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email)) return bad('gEmail', 'সঠিক ইমেইল দিন।');
+      if (!/^\+?[0-9][0-9 -]{6,20}$/.test(d.phone)) return bad('gPhone', 'সঠিক ফোন নম্বর দিন (যেমন 01XXXXXXXXX)।');
+      return d;
+    }
 
     // Each cart line already carries the price of the plan that was chosen.
     // The server re-derives it from the plan row before saving the order.
@@ -173,16 +214,31 @@
         }
       } catch (e) {}
 
-      // Ordering needs an account: send guests to sign in, then straight back
-      // here (the cart stays in localStorage). The server takes the name and
-      // email from the account, so there is nothing to fill in.
+      // Signed in: show the account (the server uses its name and email).
+      // Guest: show a short name / email / phone form instead of forcing a login.
       try {
         const me = await fetch('/api/account/me').then(r => r.ok ? r.json() : {});
-        if (!me.customer && cart.length > 0) {
-          location.replace('/login.html?next=/checkout.html&reason=checkout');
-          return;
+        signedIn = !!me.customer;
+        if (signedIn) {
+          const c = me.customer;
+          const nm = c.name || c.email.split('@')[0];
+          document.getElementById('coAccName').textContent = nm;
+          document.getElementById('coAccEmail').textContent = c.email;
+          document.getElementById('coAvatar').textContent = (nm.trim()[0] || 'P').toUpperCase();
+          document.getElementById('coAccount').hidden = false;
         }
       } catch (e) {}
+      if (!signedIn) {
+        document.getElementById('coGuest').hidden = false;
+        // Remember what a guest typed last time on this device.
+        try {
+          const saved = JSON.parse(localStorage.getItem('pixelsub_guest') || '{}');
+          ['name', 'email', 'phone'].forEach(k => {
+            const el = document.getElementById('g' + k[0].toUpperCase() + k.slice(1));
+            if (saved[k] && !el.value) el.value = saved[k];
+          });
+        } catch (e) {}
+      }
 
       if (cart.length === 0) {
         document.getElementById('checkoutGrid').style.display = 'none';
@@ -234,6 +290,16 @@
 
     async function placeOrder() {
       const btn = document.getElementById('placeOrderBtn');
+      let guest = null;
+      if (!signedIn) {
+        guest = guestDetails();
+        if (guest.error) {
+          showToast(guest.error, 'error');
+          document.getElementById('coWho').scrollIntoView({ behavior: 'smooth', block: 'start' });
+          return;
+        }
+        try { localStorage.setItem('pixelsub_guest', JSON.stringify(guest)); } catch (e) {}
+      }
       btn.disabled = true;
       btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Redirecting to EPS...';
 
@@ -254,14 +320,16 @@
         const res = await fetch('/api/orders', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          // Name and email come from the signed-in account on the server.
-          body: JSON.stringify({ items })
+          // Signed in: the server uses the account. Guest: the form details.
+          body: JSON.stringify(guest
+            ? { items, customerName: guest.name, customerEmail: guest.email, customerPhone: guest.phone }
+            : { items })
         });
         const data = await res.json().catch(() => ({}));
 
-        if (res.status === 401 && data.needLogin) {
-          location.href = '/login.html?next=/checkout.html&reason=checkout';
-          return;
+        if (data.field) {
+          const el = document.getElementById({ name: 'gName', email: 'gEmail', phone: 'gPhone' }[data.field]);
+          if (el) { el.classList.add('is-invalid'); el.focus(); }
         }
         if (res.ok && data.redirectUrl) {
           // The cart is kept until the payment is confirmed, so a cancelled

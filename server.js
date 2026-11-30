@@ -1149,24 +1149,31 @@ function tokenMatches(expected, given) {
 
 app.post('/api/orders', orderLimiter, async (req, res) => {
   try {
-    // Orders require a customer account, so every order shows under My Account.
-    if (!req.session || !req.session.customerId) {
-      return res.status(401).json({ error: 'Please sign in to place an order.', needLogin: true });
-    }
+    const { customerPhone, customerName, customerEmail, note, items } = req.body;
 
-    const { customerPhone, note, items } = req.body;
-
-    // --- Customer details come from the signed-in account ---
-    const account = (await pool.query('SELECT name, email, phone FROM customers WHERE id = $1', [req.session.customerId])).rows[0];
-    if (!account) {
-      delete req.session.customerId;
-      return res.status(401).json({ error: 'Please sign in to place an order.', needLogin: true });
+    // --- Who is ordering ---
+    // Signed in: details come from the account and the order shows under My Account.
+    // Guest: name, email and phone come from the checkout form; the order page
+    // link (with its access token) is how they get back to it.
+    let account = null;
+    if (req.session && req.session.customerId) {
+      account = (await pool.query('SELECT name, email, phone FROM customers WHERE id = $1', [req.session.customerId])).rows[0] || null;
+      if (!account) delete req.session.customerId;
     }
-    const email = account.email;
-    const name = String(account.name || '').trim() || email.split('@')[0];
-    // Phone is optional now that checkout has no details form; the one saved
-    // in My Account is used when the request has none.
-    const phone = String(customerPhone || account.phone || '').trim();
+    let email, name, phone;
+    if (account) {
+      email = account.email;
+      name = String(account.name || '').trim() || email.split('@')[0];
+      // The phone saved in My Account is used when the request has none.
+      phone = String(customerPhone || account.phone || '').trim();
+    } else {
+      name = String(customerName || '').trim().slice(0, 255);
+      email = String(customerEmail || '').trim().toLowerCase().slice(0, 255);
+      phone = String(customerPhone || '').trim().slice(0, 30);
+      if (!name) return res.status(400).json({ error: 'আপনার নাম লিখুন।', field: 'name' });
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return res.status(400).json({ error: 'সঠিক ইমেইল দিন — ডেলিভারির তথ্য এখানেই পাঠানো হবে।', field: 'email' });
+      if (!/^\+?[0-9][0-9 -]{6,20}$/.test(phone)) return res.status(400).json({ error: 'সঠিক ফোন নম্বর দিন (যেমন 01XXXXXXXXX)।', field: 'phone' });
+    }
     if (!Array.isArray(items) || items.length === 0) {
       return res.status(400).json({ error: 'Your cart is empty.' });
     }
@@ -1315,7 +1322,7 @@ app.post('/api/orders', orderLimiter, async (req, res) => {
         name.slice(0, 255), email.slice(0, 255), phone.slice(0, 50),
         String(note || '').slice(0, 1000), JSON.stringify(pricedItems), total,
         merchantTxnId, accessToken, JSON.stringify(delivery),
-        req.session.customerId
+        account ? req.session.customerId : null // null = guest order
       ]
     );
     const orderId = inserted.rows[0].id;
