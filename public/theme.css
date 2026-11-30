@@ -604,6 +604,7 @@ h1, h2, h3, h4, .logo span, .hero-text-overlay h1 {
 .co-guest-lead a { display: inline-block; font-weight: 700; color: var(--primary); }
 .co-guest label { margin-top: 6px; font-weight: 600; font-size: .88rem; color: var(--ink); }
 .co-guest label span { color: var(--red); }
+.co-wa-ic { color: #25d366; margin-right: 4px; }
 .co-guest input { min-height: 46px; padding: 0 14px; border: 1px solid var(--line); border-radius: 10px; font: inherit; background: #fff; transition: border-color .15s, box-shadow .15s; }
 .co-guest input:focus { border-color: var(--primary); box-shadow: 0 0 0 4px rgba(37,99,235,.1); outline: none; }
 .co-guest input.is-invalid { border-color: var(--red); box-shadow: 0 0 0 4px rgba(239,68,68,.12); }

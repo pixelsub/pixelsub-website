@@ -1167,12 +1167,12 @@ app.post('/api/orders', orderLimiter, async (req, res) => {
       // The phone saved in My Account is used when the request has none.
       phone = String(customerPhone || account.phone || '').trim();
     } else {
-      name = String(customerName || '').trim().slice(0, 255);
-      email = String(customerEmail || '').trim().toLowerCase().slice(0, 255);
+      // Guests only need a WhatsApp number; name and email are optional.
       phone = String(customerPhone || '').trim().slice(0, 30);
-      if (!name) return res.status(400).json({ error: 'আপনার নাম লিখুন।', field: 'name' });
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return res.status(400).json({ error: 'সঠিক ইমেইল দিন — ডেলিভারির তথ্য এখানেই পাঠানো হবে।', field: 'email' });
-      if (!/^\+?[0-9][0-9 -]{6,20}$/.test(phone)) return res.status(400).json({ error: 'সঠিক ফোন নম্বর দিন (যেমন 01XXXXXXXXX)।', field: 'phone' });
+      if (!/^\+?[0-9][0-9 -]{6,20}$/.test(phone)) return res.status(400).json({ error: 'সঠিক WhatsApp নম্বর দিন (যেমন 01XXXXXXXXX)।', field: 'phone' });
+      name = String(customerName || '').trim().slice(0, 255) || 'Guest';
+      email = String(customerEmail || '').trim().toLowerCase().slice(0, 255);
+      if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) email = '';
     }
     if (!Array.isArray(items) || items.length === 0) {
       return res.status(400).json({ error: 'Your cart is empty.' });
@@ -1335,7 +1335,8 @@ app.post('/api/orders', orderLimiter, async (req, res) => {
         merchantTransactionId: merchantTxnId,
         orderId,
         amount: total,
-        customer: { name, email, phone },
+        // EPS requires an email; a guest who gave none gets a placeholder on the shop's domain.
+        customer: { name, email: email || `guest@${String(req.hostname || 'pixelsub.shop').replace(/^www\./, '')}`, phone },
         productName: pricedItems.map(i => i.name).join(', '),
         itemCount: pricedItems.length,
         urls: { success: back('success'), fail: back('fail'), cancel: back('cancel') },

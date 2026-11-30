@@ -9,7 +9,7 @@
   <link rel="apple-touch-icon" href="favicon.png?v=3">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
   <link rel="stylesheet" href="style.css?v=20261130">
-  <link rel="stylesheet" href="theme.css?v=20261201q">
+  <link rel="stylesheet" href="theme.css?v=20261201r">
 
   <!-- Meta Pixel Code -->
   <script>
@@ -84,16 +84,12 @@
 
               <form class="co-guest" id="coGuest" hidden novalidate onsubmit="return false;">
                 <p class="co-guest-lead">
-                  লগইন ছাড়াই অর্ডার করুন। ডেলিভারির তথ্য পেমেন্টের পরের পেজে দেখাবে।
+                  লগইন ছাড়াই অর্ডার করুন — শুধু আপনার WhatsApp নম্বর দিন।
                   <a href="/login.html?next=/checkout.html&reason=checkout">অ্যাকাউন্ট আছে? লগইন করুন</a>
                 </p>
-                <label for="gName">পুরো নাম <span>*</span></label>
-                <input type="text" id="gName" autocomplete="name" maxlength="255" placeholder="আপনার নাম">
-                <label for="gEmail">ইমেইল <span>*</span></label>
-                <input type="email" id="gEmail" autocomplete="email" maxlength="255" placeholder="you@example.com">
-                <label for="gPhone">ফোন / WhatsApp নম্বর <span>*</span></label>
-                <input type="tel" id="gPhone" autocomplete="tel" maxlength="30" placeholder="01XXXXXXXXX">
-                <p class="co-guest-note"><i class="fas fa-circle-info"></i> সমস্যা হলে আমরা এই নম্বরে যোগাযোগ করব। পেমেন্টের পর অর্ডার পেজের লিংকটি সেভ করে রাখুন।</p>
+                <label for="gPhone"><i class="fab fa-whatsapp co-wa-ic"></i> WhatsApp নম্বর <span>*</span></label>
+                <input type="tel" id="gPhone" autocomplete="tel" inputmode="tel" maxlength="30" placeholder="01XXXXXXXXX">
+                <p class="co-guest-note"><i class="fas fa-circle-info"></i> ডেলিভারির তথ্য পেমেন্টের পরের পেজে দেখাবে। কোনো সমস্যা হলে আমরা এই নম্বরে WhatsApp করব।</p>
               </form>
             </div>
           </div>
@@ -157,13 +153,13 @@
 
     // Guest details, checked here for a quick message; the server checks again.
     function guestDetails() {
-      const get = id => document.getElementById(id).value.trim();
-      const d = { name: get('gName'), email: get('gEmail').toLowerCase(), phone: get('gPhone') };
-      document.querySelectorAll('.co-guest input').forEach(i => i.classList.remove('is-invalid'));
-      const bad = (id, msg) => { const el = document.getElementById(id); el.classList.add('is-invalid'); el.focus(); return { error: msg }; };
-      if (!d.name) return bad('gName', 'আপনার নাম লিখুন।');
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email)) return bad('gEmail', 'সঠিক ইমেইল দিন।');
-      if (!/^\+?[0-9][0-9 -]{6,20}$/.test(d.phone)) return bad('gPhone', 'সঠিক ফোন নম্বর দিন (যেমন 01XXXXXXXXX)।');
+      const el = document.getElementById('gPhone');
+      const d = { phone: el.value.trim() };
+      el.classList.remove('is-invalid');
+      if (!/^\+?[0-9][0-9 -]{6,20}$/.test(d.phone)) {
+        el.classList.add('is-invalid'); el.focus();
+        return { error: 'সঠিক WhatsApp নম্বর দিন (যেমন 01XXXXXXXXX)।' };
+      }
       return d;
     }
 
@@ -230,13 +226,11 @@
       } catch (e) {}
       if (!signedIn) {
         document.getElementById('coGuest').hidden = false;
-        // Remember what a guest typed last time on this device.
+        // Remember the number a guest used last time on this device.
         try {
           const saved = JSON.parse(localStorage.getItem('pixelsub_guest') || '{}');
-          ['name', 'email', 'phone'].forEach(k => {
-            const el = document.getElementById('g' + k[0].toUpperCase() + k.slice(1));
-            if (saved[k] && !el.value) el.value = saved[k];
-          });
+          const el = document.getElementById('gPhone');
+          if (saved.phone && !el.value) el.value = saved.phone;
         } catch (e) {}
       }
 
@@ -321,15 +315,13 @@
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           // Signed in: the server uses the account. Guest: the form details.
-          body: JSON.stringify(guest
-            ? { items, customerName: guest.name, customerEmail: guest.email, customerPhone: guest.phone }
-            : { items })
+          body: JSON.stringify(guest ? { items, customerPhone: guest.phone } : { items })
         });
         const data = await res.json().catch(() => ({}));
 
-        if (data.field) {
-          const el = document.getElementById({ name: 'gName', email: 'gEmail', phone: 'gPhone' }[data.field]);
-          if (el) { el.classList.add('is-invalid'); el.focus(); }
+        if (data.field === 'phone' && !signedIn) {
+          const el = document.getElementById('gPhone');
+          el.classList.add('is-invalid'); el.focus();
         }
         if (res.ok && data.redirectUrl) {
           // The cart is kept until the payment is confirmed, so a cancelled
