@@ -325,6 +325,19 @@ async function initDB() {
       console.log(`✅ Added ${added} reseller catalogue products`);
     }
 
+    // Localhost only (in-memory dev DB): keep a short catalogue of five products.
+    // The live Railway database is never touched by this.
+    if (USE_DEV_DB) {
+      const keep = ['Claude Pro', 'ElevenLabs Creator', 'Adobe Express Premium', 'Crunchyroll Premium', 'CapCut Pro'];
+      const drop = await client.query(
+        `SELECT id FROM products WHERE name NOT IN (${keep.map((_, i) => `$${i + 1}`).join(', ')})`, keep);
+      for (const { id } of drop.rows) {
+        await client.query('DELETE FROM product_plans WHERE product_id = $1', [id]);
+        await client.query('DELETE FROM products WHERE id = $1', [id]);
+      }
+      console.log(`✅ Dev catalogue: kept ${keep.length} products, removed ${drop.rows.length}`);
+    }
+
     console.log('✅ Database initialized successfully');
   } catch (err) {
     console.error('❌ DB init error:', err.message);
