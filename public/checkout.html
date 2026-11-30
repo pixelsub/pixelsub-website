@@ -9,7 +9,7 @@
   <link rel="apple-touch-icon" href="favicon.png?v=3">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
   <link rel="stylesheet" href="style.css?v=20261130">
-  <link rel="stylesheet" href="theme.css?v=20261201r">
+  <link rel="stylesheet" href="theme.css?v=20261201s">
 
   <!-- Meta Pixel Code -->
   <script>
@@ -87,8 +87,13 @@
                   লগইন ছাড়াই অর্ডার করুন — শুধু আপনার WhatsApp নম্বর দিন।
                   <a href="/login.html?next=/checkout.html&reason=checkout">অ্যাকাউন্ট আছে? লগইন করুন</a>
                 </p>
-                <label for="gPhone"><i class="fab fa-whatsapp co-wa-ic"></i> WhatsApp নম্বর <span>*</span></label>
-                <input type="tel" id="gPhone" autocomplete="tel" inputmode="tel" maxlength="30" placeholder="01XXXXXXXXX">
+                <div class="co-wa-box">
+                  <label for="gPhone" class="co-wa-label"><i class="fab fa-whatsapp"></i> আপনার WhatsApp নম্বর <span>*</span></label>
+                  <div class="co-wa-field">
+                    <span class="co-wa-prefix" aria-hidden="true"><i class="fab fa-whatsapp"></i></span>
+                    <input type="tel" id="gPhone" autocomplete="tel" inputmode="tel" maxlength="30" placeholder="01XXXXXXXXX" aria-required="true">
+                  </div>
+                </div>
                 <p class="co-guest-note"><i class="fas fa-circle-info"></i> ডেলিভারির তথ্য পেমেন্টের পরের পেজে দেখাবে। কোনো সমস্যা হলে আমরা এই নম্বরে WhatsApp করব।</p>
               </form>
             </div>

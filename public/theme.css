@@ -605,6 +605,23 @@ h1, h2, h3, h4, .logo span, .hero-text-overlay h1 {
 .co-guest label { margin-top: 6px; font-weight: 600; font-size: .88rem; color: var(--ink); }
 .co-guest label span { color: var(--red); }
 .co-wa-ic { color: #25d366; margin-right: 4px; }
+/* Guest WhatsApp number: the one required field, made hard to miss */
+.co-wa-box { padding: 16px; border-radius: 16px; background: linear-gradient(135deg, #f0fdf4, #ecfdf5); border: 2px dashed #86efac; }
+.co-guest .co-wa-label { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; font-size: 1rem; font-weight: 800; color: #14532d; }
+.co-wa-label i { color: #25d366; font-size: 1.25rem; }
+.co-wa-field { display: flex; align-items: stretch; border: 2px solid #22c55e; border-radius: 14px; background: #fff; overflow: hidden;
+  box-shadow: 0 8px 22px -12px rgba(34,197,94,.6); transition: box-shadow .2s, border-color .2s; }
+.co-wa-field:has(input:placeholder-shown) { animation: coWaPulse 2.2s ease-in-out infinite; }
+.co-wa-field:focus-within { animation: none; border-color: #16a34a; box-shadow: 0 0 0 5px rgba(34,197,94,.22); }
+.co-wa-prefix { display: grid; place-items: center; width: 58px; flex-shrink: 0; background: #25d366; color: #fff; font-size: 1.5rem; }
+.co-guest .co-wa-field input { flex: 1; min-width: 0; min-height: 58px; border: 0; border-radius: 0; box-shadow: none; padding: 0 16px;
+  font-size: 1.2rem; font-weight: 700; letter-spacing: .04em; color: var(--ink); background: transparent; }
+.co-guest .co-wa-field input:focus { box-shadow: none; }
+.co-guest .co-wa-field input::placeholder { color: #94a3b8; font-weight: 600; }
+.co-wa-field:has(input.is-invalid) { border-color: var(--red); animation: none; box-shadow: 0 0 0 5px rgba(239,68,68,.15); }
+.co-wa-field:has(input.is-invalid) .co-wa-prefix { background: var(--red); }
+@keyframes coWaPulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(34,197,94,.45); } 50% { box-shadow: 0 0 0 7px rgba(34,197,94,0); } }
+@media (prefers-reduced-motion: reduce) { .co-wa-field { animation: none !important; } }
 .co-guest input { min-height: 46px; padding: 0 14px; border: 1px solid var(--line); border-radius: 10px; font: inherit; background: #fff; transition: border-color .15s, box-shadow .15s; }
 .co-guest input:focus { border-color: var(--primary); box-shadow: 0 0 0 4px rgba(37,99,235,.1); outline: none; }
 .co-guest input.is-invalid { border-color: var(--red); box-shadow: 0 0 0 4px rgba(239,68,68,.12); }
