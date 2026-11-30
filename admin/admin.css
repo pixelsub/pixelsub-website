@@ -843,3 +843,8 @@ body {
 .sup-edit { background: #fff; border: 1px solid #cbd5e1; color: #0f172a; }
 .sup-edit:hover { border-color: #1560f0; color: #1560f0; }
 .hidden-tag { display: inline-block; margin-left: 6px; padding: 2px 8px; border-radius: 99px; background: #f1f5f9; color: #64748b; font-size: .72rem; font-weight: 600; }
+.bot-stock { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 99px; font-size: .75rem; font-weight: 600; white-space: nowrap; cursor: help; }
+.bot-stock.in { background: #dcfce7; color: #15803d; }
+.bot-stock.out { background: #fee2e2; color: #b91c1c; }
+.bot-stock.unl { background: #e0e7ff; color: #3730a3; }
+.bot-stock-note { margin: 6px 0 0; padding: 6px 10px; border-radius: 8px; background: #eef2ff; color: #3730a3; font-size: .8rem; }

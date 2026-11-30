@@ -187,12 +187,13 @@ function renderProductsTable() {
         <td>${esc(p.category)}</td>
         <td><strong style="color:#1560f0;">৳${p.price.toLocaleString()}</strong>${p.originalPrice ? `<br><s style="color:#999;font-size:0.75rem;">৳${p.originalPrice.toLocaleString()}</s>` : ''}</td>
         <td>${badgeHTML}</td>
-        <td>
-          <button class="stock-toggle ${p.inStock === false ? 'out' : 'in'}"
+        <td>${'supplierStock' in p
+          ? botStockBadge(p.supplierStock)
+          : `<button class="stock-toggle ${p.inStock === false ? 'out' : 'in'}"
                   onclick="toggleStock(${p.id})"
                   title="Click to switch">
             ${p.inStock === false ? 'Stock Out' : 'In Stock'}
-          </button>
+          </button>`}
         </td>
         <td>${p.featured ? '<i class="fas fa-star" style="color:#f39c12;"></i>' : '—'}</td>
         <td>
@@ -471,11 +472,20 @@ function collectReviews() {
   })).filter(r => r.author);
 }
 
+// Stock of a supplier-linked product, read-only: it comes from the bot.
+function botStockBadge(stock) {
+  const title = 'Live stock from the supplier bot — updates every minute';
+  if (stock === null) return `<span class="bot-stock unl" title="${title}"><i class="fas fa-robot"></i> Unlimited</span>`;
+  if (stock <= 0) return `<span class="bot-stock out" title="${title}"><i class="fas fa-robot"></i> Stock Out</span>`;
+  return `<span class="bot-stock in" title="${title}"><i class="fas fa-robot"></i> ${stock} in stock</span>`;
+}
+
 // Flips a product's stock state straight from the table, so marking something
 // sold out does not mean opening the edit form.
 async function toggleStock(id) {
   const product = allProducts.find(p => p.id === id);
   if (!product) return;
+  if ('supplierStock' in product) { showToast('এই প্রোডাক্টের স্টক বট থেকে আসে', 'error'); return; }
 
   const next = product.inStock === false;
 
@@ -502,6 +512,14 @@ async function toggleStock(id) {
 
 // ===== Product Form =====
 function initProductForm() {
+  // Lock/unlock "In stock" as the delivery type or supplier ID changes.
+  const refreshStockLock = () => {
+    const id = parseInt(document.getElementById('editProductId').value, 10);
+    setStockControl(allProducts.find(p => p.id === id) || null);
+  };
+  document.getElementById('pDeliveryType').addEventListener('change', refreshStockLock);
+  document.getElementById('pBotKey').addEventListener('input', refreshStockLock);
+
   document.getElementById('productForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     const editId = document.getElementById('editProductId').value;
@@ -615,6 +633,8 @@ async function editProduct(id) {
   document.getElementById('pDeliveryType').value = product.deliveryType === 'personal' ? 'personal' : 'shared';
   document.getElementById('pBotKey').value = product.botProductKey || '';
   document.getElementById('pDeviceSelect').checked = product.deviceSelect === true;
+  // After delivery type and supplier ID are filled, so the lock reads this product.
+  setStockControl(product);
 
   document.getElementById('productFormTitle').textContent = 'Edit Product';
   document.getElementById('productFormBtn').innerHTML = '<i class="fas fa-save"></i> Update Product';
@@ -645,11 +665,32 @@ async function editProduct(id) {
   }
 }
 
+// The form's "In stock" box is locked for supplier-linked products, and it
+// also locks while the form itself is set up as Personal + numeric supplier ID.
+function setStockControl(product) {
+  const box = document.getElementById('pInStock');
+  const note = document.getElementById('pStockNote');
+  const formLinked = document.getElementById('pDeliveryType').value === 'personal'
+    && /^\d+$/.test(document.getElementById('pBotKey').value.trim());
+  const linked = (product && 'supplierStock' in product) || formLinked;
+  box.disabled = linked;
+  if (!note) return;
+  if (linked) {
+    const s = product && 'supplierStock' in product ? product.supplierStock : undefined;
+    note.innerHTML = '<i class="fas fa-robot"></i> স্টক বট থেকে আসে — এখানে বদলানো যায় না।'
+      + (s === undefined ? ' Save করলেই বটের স্টক বসে যাবে।' : s === null ? ' এখন: Unlimited' : ` এখন: ${s}টি`);
+    note.style.display = 'block';
+  } else {
+    note.style.display = 'none';
+  }
+}
+
 function resetProductForm() {
   document.getElementById('productForm').reset();
   // form.reset() restores the `checked` attribute, so In stock stays ticked for
   // a new product — but set it explicitly rather than relying on that.
   document.getElementById('pInStock').checked = true;
+  setStockControl(null);
   document.getElementById('editProductId').value = '';
   document.getElementById('productFormTitle').textContent = 'Add New Product';
   document.getElementById('productFormBtn').innerHTML = '<i class="fas fa-save"></i> Save Product';
@@ -719,6 +760,8 @@ async function loadSupplierProducts(refresh = false) {
   select.disabled = true; btn.disabled = true;
 
   try {
+    // Refresh also pulls the bot's stock into the store right away.
+    if (refresh) await fetch('/api/supplier/stock/sync', { method: 'POST' }).catch(() => {});
     // Store products too, to show which supplier items are already for sale.
     const [supRes, storeRes] = await Promise.all([
       fetch(`/api/supplier/products${refresh ? '?refresh=1' : ''}`),
@@ -803,6 +846,7 @@ function selectSupplierProduct(id) {
   document.getElementById('pDeliveryType').value = 'personal';
   document.getElementById('pBotKey').value = String(sp.id);
   document.getElementById('pInStock').checked = sp.stock === null || (sp.inStock && sp.stock > 0);
+  setStockControl(null);
   document.getElementById('productFormTitle').textContent = `Add Product — from supplier #${sp.id}`;
   document.getElementById('pageTitle').textContent = 'Add Product';
   showToast('সাপ্লায়ার প্রোডাক্ট বসানো হয়েছে — বিক্রির দাম, ছবি আর ক্যাটাগরি ঠিক করে Save করুন', 'success');

@@ -237,6 +237,9 @@ async function initDB() {
       -- Ask the customer which device they'll use (e.g. CapCut). Shared plans
       -- allow phones only; personal plans allow phones and computers.
       ALTER TABLE products ADD COLUMN IF NOT EXISTS device_select BOOLEAN DEFAULT false;
+      -- Stock reported by the supplier bot for linked (personal) products:
+      -- NULL = not supplier-managed, -1 = unlimited, otherwise units left.
+      ALTER TABLE products ADD COLUMN IF NOT EXISTS supplier_stock INTEGER;
 
       -- Online payment (EPS) and delivery tracking. Old manual-payment columns
       -- (transaction_id, sender_number) stay so historic orders keep their data.
@@ -675,6 +678,10 @@ function mapProduct(row, req) {
   return {
     deliveryType: row.delivery_type === 'personal' ? 'personal' : 'shared',
     deviceSelect: row.device_select === true,
+    // Present only for supplier-managed products: null = unlimited, else units left.
+    ...(row.supplier_stock === null || row.supplier_stock === undefined
+      ? {}
+      : { supplierStock: row.supplier_stock < 0 ? null : row.supplier_stock }),
     // The bot's own product identifier is only useful to the admin.
     ...(isAdmin ? { botProductKey: row.bot_product_key || '' } : {}),
     id: row.id, name: row.name, category: row.category,
@@ -756,6 +763,21 @@ app.get('/api/products/:id', async (req, res) => {
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
+// After a product is saved: a supplier-linked product takes its stock from the
+// bot right away (the form's In stock box is ignored for it); a product that is
+// no longer linked gets its stock back under admin control.
+async function applySupplierStock(row) {
+  if (!row) return row;
+  if (isSupplierLinked(row)) {
+    try { await syncSupplierStock(30000); } catch (e) { console.error('Supplier stock sync failed:', e.message); }
+  } else if (row.supplier_stock !== null && row.supplier_stock !== undefined) {
+    await pool.query('UPDATE products SET supplier_stock = NULL WHERE id = $1', [row.id]);
+  } else {
+    return row;
+  }
+  return (await pool.query('SELECT * FROM products WHERE id = $1', [row.id])).rows[0] || row;
+}
+
 app.post('/api/products', requireAuth, async (req, res) => {
   try {
     const { name, category, price, originalPrice, image, badge, description, featured, bestSeller, showFirst, inStock, deliveryType, botProductKey, deviceSelect } = req.body;
@@ -763,7 +785,7 @@ app.post('/api/products', requireAuth, async (req, res) => {
       'INSERT INTO products (name, category, price, original_price, image, badge, description, featured, best_seller, show_first, in_stock, delivery_type, bot_product_key, device_select) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING *',
       [name || 'Untitled', category || 'software', price || 0, originalPrice || null, image || '', badge || null, description || '', featured || false, bestSeller || false, showFirst || false, inStock !== false, DELIVERY_TYPES.includes(deliveryType) ? deliveryType : 'shared', String(botProductKey || '').trim().slice(0, 255), deviceSelect === true]
     );
-    const row = result.rows[0];
+    const row = await applySupplierStock(result.rows[0]);
     res.json(mapProduct(row, req));
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
@@ -776,7 +798,7 @@ app.put('/api/products/:id', requireAuth, async (req, res) => {
       [name, category, parseFloat(price) || 0, originalPrice ? parseFloat(originalPrice) : null, image, badge || null, description, featured || false, bestSeller || false, showFirst || false, inStock !== false, DELIVERY_TYPES.includes(deliveryType) ? deliveryType : 'shared', String(botProductKey || '').trim().slice(0, 255), deviceSelect === true, req.params.id]
     );
     if (result.rows.length === 0) return res.status(404).json({ error: 'Not found' });
-    res.json(mapProduct(result.rows[0], req));
+    res.json(mapProduct(await applySupplierStock(result.rows[0]), req));
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
@@ -1177,6 +1199,35 @@ app.post('/api/orders', orderLimiter, async (req, res) => {
       return res.status(400).json({ error: 'Order total must be greater than zero.' });
     }
 
+    // Supplier-delivered lines: make sure the bot can actually fill them before
+    // the customer pays. If the bot can't be reached, the stored stock state
+    // (checked above) stands and delivery will report any shortage.
+    const need = new Map();
+    for (const it of pricedItems) {
+      const key = String(it.botProductKey || '').trim();
+      if (it.deliveryType !== 'personal' || !/^\d+$/.test(key)) continue;
+      const cur = need.get(key) || { qty: 0, name: it.name };
+      cur.qty += it.qty;
+      need.set(key, cur);
+    }
+    if (need.size > 0) {
+      let stockMap = null;
+      try { stockMap = await getSupplierStockMap(15000); } catch (e) { console.error('Stock check skipped:', e.message); }
+      if (stockMap) {
+        for (const [key, { qty, name }] of need) {
+          const left = Object.prototype.hasOwnProperty.call(stockMap, key) ? stockMap[key] : 0;
+          if (left === null) continue; // unlimited
+          if (left <= 0) {
+            syncSupplierStockQuietly(15000);
+            return res.status(409).json({ error: `${name} এর স্টক শেষ হয়ে গেছে।` });
+          }
+          if (left < qty) {
+            return res.status(409).json({ error: `${name} — মাত্র ${left}টি স্টকে আছে।` });
+          }
+        }
+      }
+    }
+
     const delivery = pricedItems.map((it, index) => ({
       index, type: it.deliveryType, status: 'pending', text: '', error: ''
     }));
@@ -1510,6 +1561,8 @@ app.post('/api/integration', requireAuth, async (req, res) => {
     // A blank key field means "leave it as it is"; only an explicit clear removes it.
     if (clearBotApiKey) await upsert('botApiKey', '');
     else if (String(botApiKey || '').trim()) await upsert('botApiKey', String(botApiKey).trim());
+    // New bot settings: pull its stock straight away (in the background).
+    syncSupplierStockQuietly(0);
     res.json({ success: true });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
@@ -1557,7 +1610,7 @@ app.post('/api/supplier/products/:supplierId/connect', requireAuth, async (req, 
 
     if (linked.rows.length) {
       const updated = await pool.query('UPDATE products SET active = true WHERE id = $1 RETURNING *', [linked.rows[0].id]);
-      return res.json({ connected: true, created: false, product: mapProduct(updated.rows[0], req) });
+      return res.json({ connected: true, created: false, product: mapProduct(await applySupplierStock(updated.rows[0]), req) });
     }
 
     // Not in the store yet: build it from the supplier's catalogue.
@@ -1576,10 +1629,77 @@ app.post('/api/supplier/products/:supplierId/connect', requireAuth, async (req, 
        VALUES ($1, 'software', $2, '', '', $3, 'personal', $4, true) RETURNING *`,
       [sp.name.slice(0, 255), Number(sp.price) || 0, inStock, supplierId]
     );
-    res.json({ connected: true, created: true, product: mapProduct(created.rows[0], req) });
+    res.json({ connected: true, created: true, product: mapProduct(await applySupplierStock(created.rows[0]), req) });
   } catch (err) {
     res.status(502).json({ error: err.message });
   }
+});
+
+// ===== SUPPLIER STOCK SYNC =====
+// Stock for supplier-linked products comes only from the bot (GET /stock):
+// a "personal" product whose Bot product key is a supplier ID gets its
+// In stock / Stock out state and count from there, never from a manual toggle.
+let supplierStockCache = { at: 0, url: '', map: null };
+
+async function getSupplierStockMap(maxAgeMs = 30000) {
+  const cfg = await getBotConfig();
+  if (!bot.isResellerUrl(cfg.url) || !cfg.key) return null;
+  if (supplierStockCache.map && supplierStockCache.url === cfg.url && Date.now() - supplierStockCache.at < maxAgeMs) {
+    return supplierStockCache.map;
+  }
+  const map = await bot.getResellerStock(cfg);
+  supplierStockCache = { at: Date.now(), url: cfg.url, map };
+  return map;
+}
+
+const isSupplierLinked = (row) =>
+  row.delivery_type === 'personal' && /^\d+$/.test(String(row.bot_product_key || '').trim());
+
+let lastStockSyncError = '';
+async function syncSupplierStock(maxAgeMs = 30000) {
+  if (!HAS_DB) return;
+  const map = await getSupplierStockMap(maxAgeMs);
+  if (!map) return;
+
+  const rows = (await pool.query(
+    'SELECT id, delivery_type, bot_product_key, in_stock, supplier_stock FROM products'
+  )).rows;
+
+  for (const row of rows) {
+    if (!isSupplierLinked(row)) {
+      // No longer linked (key removed or switched to Shared): hand stock back to the admin.
+      if (row.supplier_stock !== null && row.supplier_stock !== undefined) {
+        await pool.query('UPDATE products SET supplier_stock = NULL WHERE id = $1', [row.id]);
+      }
+      continue;
+    }
+    const key = String(row.bot_product_key).trim();
+    // A supplier ID missing from /stock can't be ordered, so treat it as 0.
+    const qty = Object.prototype.hasOwnProperty.call(map, key) ? map[key] : 0;
+    const stored = qty === null ? -1 : qty;
+    const inStock = qty === null || qty > 0;
+    if (row.in_stock !== inStock || row.supplier_stock !== stored) {
+      await pool.query('UPDATE products SET in_stock = $1, supplier_stock = $2 WHERE id = $3', [inStock, stored, row.id]);
+    }
+  }
+}
+
+function syncSupplierStockQuietly(maxAgeMs) {
+  return syncSupplierStock(maxAgeMs)
+    .then(() => { lastStockSyncError = ''; })
+    .catch(err => {
+      // Log each distinct failure once instead of every minute.
+      if (err.message !== lastStockSyncError) console.error('Supplier stock sync failed:', err.message);
+      lastStockSyncError = err.message;
+    });
+}
+
+// Admin "sync now" (also used by the Supplier page's Refresh).
+app.post('/api/supplier/stock/sync', requireAuth, async (req, res) => {
+  try {
+    await syncSupplierStock(0);
+    res.json({ success: true });
+  } catch (err) { res.status(502).json({ error: err.message }); }
 });
 
 // ===== BANNERS API =====
@@ -1688,6 +1808,13 @@ async function start() {
     console.log(`\n  ⚡ PixelSub Server running at http://localhost:${PORT}`);
     console.log(`  📦 Admin Panel: http://localhost:${PORT}/admin\n`);
   });
+
+  // Keep supplier-linked stock in step with the bot (its limit is 120 req/min;
+  // once a minute is well inside it).
+  if (HAS_DB) {
+    syncSupplierStockQuietly(0);
+    setInterval(() => syncSupplierStockQuietly(0), 60 * 1000).unref();
+  }
 }
 
 start();
