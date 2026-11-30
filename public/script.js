@@ -412,7 +412,7 @@ function createProductCard(product) {
 
   return `
     <a class="product-card${sold ? ' is-sold-out' : ''}" href="${url}" data-id="${product.id}" data-category="${escapeAttr(product.category)}">
-      <div class="pc-media">${badge}${deal}${media}</div>
+      <div class="pc-media"${/^#[0-9a-f]{3,6}$/i.test(product.imageBg || '') ? ` style="background:${product.imageBg}"` : ''}>${badge}${deal}${media}</div>
       <div class="pc-body">
         <span class="pc-cat">${escapeAttr(catName)}</span>
         <h3>${escapeAttr(product.name)}</h3>

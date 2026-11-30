@@ -280,7 +280,7 @@
   <!-- Scroll to Top -->
   <button class="scroll-top" id="scrollTop" aria-label="উপরে যান"><i class="fas fa-chevron-up"></i></button>
 
-  <script src="script.js?v=20261130"></script>
+  <script src="script.js?v=20261201b"></script>
   <script>
     // ===== Product Detail Page =====
     // Plans carry their own prices, so this page never calculates one — it
@@ -340,6 +340,8 @@
       const img = document.getElementById('pdImage');
       img.src = p.image || '';
       img.alt = p.name;
+      // Logo background colour chosen in the admin panel (theme default if unset).
+      if (/^#[0-9a-f]{3,6}$/i.test(p.imageBg || '')) img.parentElement.style.background = p.imageBg;
 
       if (p.badge) {
         const badge = document.getElementById('pdBadge');

@@ -515,8 +515,44 @@ async function toggleStock(id) {
   }
 }
 
+// ===== Logo background colour =====
+const BG_SWATCHES = ['#ffffff', '#f1f5f9', '#e8efff', '#fef3c7', '#fde2e4', '#dcfce7', '#ede9fe', '#111827'];
+
+// Fills the picker from a saved colour; empty/null = theme default (unticked).
+function setImageBg(color) {
+  const on = /^#[0-9a-f]{3,6}$/i.test(color || '');
+  document.getElementById('pImageBgOn').checked = on;
+  const input = document.getElementById('pImageBg');
+  input.value = on ? (color.length === 4 ? '#' + [...color.slice(1)].map(c => c + c).join('') : color) : '#e8efff';
+  input.disabled = !on;
+  refreshImageBgPreview();
+}
+
+// Shows the chosen colour behind the image preview.
+function refreshImageBgPreview() {
+  const on = document.getElementById('pImageBgOn').checked;
+  document.getElementById('pImagePreview').style.background = on ? document.getElementById('pImageBg').value : '';
+}
+
+function initImageBgPicker() {
+  const box = document.getElementById('pImageBgOn');
+  const input = document.getElementById('pImageBg');
+  box.addEventListener('change', () => { input.disabled = !box.checked; refreshImageBgPreview(); });
+  input.addEventListener('input', refreshImageBgPreview);
+  const swatches = document.getElementById('pImageBgSwatches');
+  swatches.innerHTML = BG_SWATCHES.map(c =>
+    `<button type="button" class="bg-swatch" style="background:${c}" data-c="${c}" title="${c}"></button>`).join('');
+  swatches.addEventListener('click', (e) => {
+    const c = e.target.dataset && e.target.dataset.c;
+    if (!c) return;
+    box.checked = true; input.disabled = false; input.value = c;
+    refreshImageBgPreview();
+  });
+}
+
 // ===== Product Form =====
 function initProductForm() {
+  initImageBgPicker();
   // Lock/unlock "In stock" as the supplier ID changes.
   const refreshStockLock = () => {
     const id = parseInt(document.getElementById('editProductId').value, 10);
@@ -541,7 +577,8 @@ function initProductForm() {
       showFirst: document.getElementById('pShowFirst').checked,
       inStock: document.getElementById('pInStock').checked,
       botProductKey: document.getElementById('pBotKey').value.trim(),
-      deviceSelect: document.getElementById('pDeviceSelect').checked
+      deviceSelect: document.getElementById('pDeviceSelect').checked,
+      imageBg: document.getElementById('pImageBgOn').checked ? document.getElementById('pImageBg').value : ''
     };
 
     const plans = collectPlans();
@@ -635,6 +672,7 @@ async function editProduct(id) {
   document.getElementById('pInStock').checked = product.inStock !== false;
   document.getElementById('pBotKey').value = product.botProductKey || '';
   document.getElementById('pDeviceSelect').checked = product.deviceSelect === true;
+  setImageBg(product.imageBg);
   // After the supplier ID is filled, so the lock reads this product.
   setStockControl(product);
 
@@ -692,6 +730,7 @@ function resetProductForm() {
   // a new product — but set it explicitly rather than relying on that.
   document.getElementById('pInStock').checked = true;
   setStockControl(null);
+  setImageBg(null);
   document.getElementById('editProductId').value = '';
   document.getElementById('productFormTitle').textContent = 'Add New Product';
   document.getElementById('productFormBtn').innerHTML = '<i class="fas fa-save"></i> Save Product';

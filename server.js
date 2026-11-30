@@ -243,6 +243,8 @@ async function initDB() {
       -- Per-plan delivery: 'auto' (bot) or 'manual' (admin). NULL on older
       -- plans = "Shared" package is manual, everything else auto.
       ALTER TABLE product_plans ADD COLUMN IF NOT EXISTS delivery_mode VARCHAR(10);
+      -- Background colour behind the product logo (#rrggbb); empty = theme default.
+      ALTER TABLE products ADD COLUMN IF NOT EXISTS image_bg VARCHAR(20) DEFAULT '';
 
       -- Online payment (EPS) and delivery tracking. Old manual-payment columns
       -- (transaction_id, sender_number) stay so historic orders keep their data.
@@ -689,6 +691,12 @@ const DEVICES = {
 
 const { PLAN_DELIVERY, planAccess, planDelivery, lineDeliveryType } = require('./lib/delivery');
 
+// Only a plain #rgb / #rrggbb colour is stored or sent, so it is safe in a style attribute.
+const cleanColor = (v) => {
+  const s = String(v || '').trim();
+  return /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(s) ? s.toLowerCase() : '';
+};
+
 function mapProduct(row, req) {
   const isAdmin = !!(req && req.session && req.session.isAdmin);
   return {
@@ -704,6 +712,7 @@ function mapProduct(row, req) {
     price: parseFloat(row.price),
     originalPrice: row.original_price ? parseFloat(row.original_price) : null,
     image: row.image, badge: row.badge, description: row.description,
+    imageBg: cleanColor(row.image_bg) || null,
     featured: row.featured, bestSeller: row.best_seller, active: row.active,
     showFirst: row.show_first === true,
     // Older rows predate the column, so treat null as in stock.
@@ -797,10 +806,10 @@ async function applySupplierStock(row) {
 
 app.post('/api/products', requireAuth, async (req, res) => {
   try {
-    const { name, category, price, originalPrice, image, badge, description, featured, bestSeller, showFirst, inStock, deliveryType, botProductKey, deviceSelect } = req.body;
+    const { name, category, price, originalPrice, image, badge, description, featured, bestSeller, showFirst, inStock, deliveryType, botProductKey, deviceSelect, imageBg } = req.body;
     const result = await pool.query(
-      'INSERT INTO products (name, category, price, original_price, image, badge, description, featured, best_seller, show_first, in_stock, delivery_type, bot_product_key, device_select) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING *',
-      [name || 'Untitled', category || 'software', price || 0, originalPrice || null, image || '', badge || null, description || '', featured || false, bestSeller || false, showFirst || false, inStock !== false, 'personal' /* delivery is chosen per plan now */, String(botProductKey || '').trim().slice(0, 255), deviceSelect === true]
+      'INSERT INTO products (name, category, price, original_price, image, badge, description, featured, best_seller, show_first, in_stock, delivery_type, bot_product_key, device_select, image_bg) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) RETURNING *',
+      [name || 'Untitled', category || 'software', price || 0, originalPrice || null, image || '', badge || null, description || '', featured || false, bestSeller || false, showFirst || false, inStock !== false, 'personal' /* delivery is chosen per plan now */, String(botProductKey || '').trim().slice(0, 255), deviceSelect === true, cleanColor(imageBg)]
     );
     const row = await applySupplierStock(result.rows[0]);
     res.json(mapProduct(row, req));
@@ -809,10 +818,10 @@ app.post('/api/products', requireAuth, async (req, res) => {
 
 app.put('/api/products/:id', requireAuth, async (req, res) => {
   try {
-    const { name, category, price, originalPrice, image, badge, description, featured, bestSeller, showFirst, inStock, deliveryType, botProductKey, deviceSelect } = req.body;
+    const { name, category, price, originalPrice, image, badge, description, featured, bestSeller, showFirst, inStock, deliveryType, botProductKey, deviceSelect, imageBg } = req.body;
     const result = await pool.query(
-      'UPDATE products SET name=$1, category=$2, price=$3, original_price=$4, image=$5, badge=$6, description=$7, featured=$8, best_seller=$9, show_first=$10, in_stock=$11, delivery_type=$12, bot_product_key=$13, device_select=$14 WHERE id=$15 RETURNING *',
-      [name, category, parseFloat(price) || 0, originalPrice ? parseFloat(originalPrice) : null, image, badge || null, description, featured || false, bestSeller || false, showFirst || false, inStock !== false, 'personal' /* delivery is chosen per plan now */, String(botProductKey || '').trim().slice(0, 255), deviceSelect === true, req.params.id]
+      'UPDATE products SET name=$1, category=$2, price=$3, original_price=$4, image=$5, badge=$6, description=$7, featured=$8, best_seller=$9, show_first=$10, in_stock=$11, delivery_type=$12, bot_product_key=$13, device_select=$14, image_bg=$16 WHERE id=$15 RETURNING *',
+      [name, category, parseFloat(price) || 0, originalPrice ? parseFloat(originalPrice) : null, image, badge || null, description, featured || false, bestSeller || false, showFirst || false, inStock !== false, 'personal' /* delivery is chosen per plan now */, String(botProductKey || '').trim().slice(0, 255), deviceSelect === true, req.params.id, cleanColor(imageBg)]
     );
     if (result.rows.length === 0) return res.status(404).json({ error: 'Not found' });
     res.json(mapProduct(await applySupplierStock(result.rows[0]), req));

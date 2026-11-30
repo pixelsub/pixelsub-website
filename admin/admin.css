@@ -852,3 +852,11 @@ body {
 .bot-stock.out { background: #fee2e2; color: #b91c1c; }
 .bot-stock.unl { background: #e0e7ff; color: #3730a3; }
 .bot-stock-note { margin: 6px 0 0; padding: 6px 10px; border-radius: 8px; background: #eef2ff; color: #3730a3; font-size: .8rem; }
+
+/* Logo background colour picker (product form) */
+.bg-picker { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+.bg-picker input[type="color"] { width: 42px; height: 32px; padding: 2px; border: 1px solid #dde3ee; border-radius: 8px; background: #fff; cursor: pointer; }
+.bg-picker input[type="color"]:disabled { opacity: .4; cursor: not-allowed; }
+.bg-swatches { display: inline-flex; gap: 6px; flex-wrap: wrap; }
+.bg-swatch { width: 22px; height: 22px; border-radius: 6px; border: 1px solid #cfd6e4; cursor: pointer; padding: 0; }
+.bg-swatch:hover { transform: scale(1.12); }
