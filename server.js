@@ -1463,7 +1463,14 @@ app.get('/api/order-status/:id', statusLimiter, async (req, res) => {
 
     const items = asArray(order.items);
     const delivery = asArray(order.delivery);
+    // Support WhatsApp from admin Settings, printed on the invoice.
+    let supportWhatsapp = '';
+    try {
+      const s = await pool.query("SELECT value FROM settings WHERE key = 'whatsapp'");
+      supportWhatsapp = String((s.rows[0] && s.rows[0].value) || '').trim().slice(0, 40);
+    } catch (e) { /* invoice still shows without it */ }
     res.json({
+      supportWhatsapp,
       id: order.id,
       status: order.status,
       paymentStatus: order.payment_status,

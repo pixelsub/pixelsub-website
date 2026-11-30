@@ -9,7 +9,7 @@
   <link rel="apple-touch-icon" href="favicon.png?v=3">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
   <link rel="stylesheet" href="style.css?v=20261130">
-  <link rel="stylesheet" href="theme.css?v=20261201i">
+  <link rel="stylesheet" href="theme.css?v=20261201k">
 
   <!-- Meta Pixel Code -->
   <script>
@@ -140,8 +140,25 @@
             <div><span>Subtotal</span><span>${money(order.total)}</span></div>
             <div class="inv-grand"><span>Total${paid ? ' paid' : ''}</span><span>${money(order.total)}</span></div>
           </div>
+          ${renderSupport(order)}
           <p class="inv-note">ধন্যবাদ PixelSub থেকে কেনার জন্য। কোনো সমস্যা হলে অর্ডার নম্বরসহ হোয়াটসঅ্যাপে যোগাযোগ করুন।</p>
         </div>`;
+    }
+
+    // WhatsApp support box: tap to chat with the order number pre-filled; the
+    // number itself is printed so it also shows on the PDF.
+    function renderSupport(order) {
+      const raw = String(order.supportWhatsapp || '').trim();
+      const digits = raw.replace(/[^0-9]/g, '');
+      if (!digits) return '';
+      const shown = raw.startsWith('+') || !digits.startsWith('880') ? raw : '+' + digits;
+      const msg = `হ্যালো, আমার অর্ডার #PS-${String(order.id).padStart(5, '0')} নিয়ে সাহায্য দরকার।`;
+      return `
+        <a class="inv-support" href="https://wa.me/${digits}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">
+          <span class="inv-support-icon"><i class="fab fa-whatsapp"></i></span>
+          <span class="inv-support-text"><small>সাপোর্ট (WhatsApp)</small><strong>${esc(shown)}</strong></span>
+          <span class="inv-support-cta">চ্যাট করুন <i class="fas fa-arrow-right"></i></span>
+        </a>`;
     }
 
     function render(order) {

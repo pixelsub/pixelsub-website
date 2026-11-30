@@ -665,6 +665,17 @@ button.os-btn { border: 0; font: inherit; font-weight: 700; cursor: pointer; }
 .inv-totals { margin: 14px 0 0 auto; max-width: 280px; display: grid; gap: 6px; }
 .inv-totals > div { display: flex; justify-content: space-between; font-size: .92rem; color: var(--text-muted); }
 .inv-grand { padding-top: 8px; border-top: 2px solid var(--ink); font-weight: 800; font-size: 1.05rem !important; color: var(--ink) !important; }
+.inv-support { display: flex; align-items: center; gap: 12px; margin-top: 18px; padding: 12px 14px; border-radius: 14px; background: #f0fdf4; border: 1px solid #bbf7d0; text-decoration: none; color: var(--ink); }
+.inv-support:hover { border-color: #22c55e; }
+.inv-support-icon { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: #25d366; color: #fff; font-size: 1.3rem; flex-shrink: 0; }
+.inv-support-text { display: grid; line-height: 1.25; }
+.inv-support-text small { font-size: .75rem; color: var(--text-muted); }
+.inv-support-text strong { font-size: 1rem; letter-spacing: .02em; }
+.inv-support-cta { margin-left: auto; font-size: .82rem; font-weight: 700; color: #15803d; white-space: nowrap; }
+.inv-support-text { min-width: 0; }
+.inv-support-text strong { overflow-wrap: anywhere; }
+@media (max-width: 560px) { .inv-support-cta { font-size: 0; } .inv-support-cta i { font-size: 1rem; } }
+@media print { .inv-support-cta { display: none; } }
 .inv-note { margin: 18px 0 0; font-size: .82rem; color: var(--text-muted); text-align: center; }
 @media (max-width: 560px) {
   .inv { padding: 16px; }
