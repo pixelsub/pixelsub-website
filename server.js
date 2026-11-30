@@ -7,6 +7,7 @@ const multer = require('multer');
 const bcrypt = require('bcryptjs');
 const crypto = require('crypto');
 const path = require('path');
+const fs = require('fs');
 const { Pool } = require('pg');
 
 const app = express();
@@ -368,9 +369,34 @@ app.use(session({
   }
 }));
 
+// ===== Asset versions vs. caching =====
+// Pages link CSS/JS as file.css?v=<version>. During a deploy the new HTML can
+// reach the browser while the old server still answers the CSS request; the old
+// file then gets cached (browser + Cloudflare) under the new version for hours
+// and the page looks broken. So: a version this server's own pages use is
+// cached for a long time; any version it doesn't know is sent with no-store.
+const KNOWN_ASSET_VERSIONS = new Set();
+for (const dir of ['public', 'admin']) {
+  try {
+    for (const f of fs.readdirSync(path.join(__dirname, dir))) {
+      if (!f.endsWith('.html')) continue;
+      const html = fs.readFileSync(path.join(__dirname, dir, f), 'utf8');
+      for (const m of html.matchAll(/\.(?:css|js)\?v=([\w.-]+)/g)) KNOWN_ASSET_VERSIONS.add(m[1]);
+    }
+  } catch (e) { /* folder missing — nothing to collect */ }
+}
+const assetCache = (res, filePath) => {
+  if (!/\.(css|js)$/i.test(filePath)) return;
+  const v = res.req && res.req.query ? String(res.req.query.v || '') : '';
+  if (!v) return; // unversioned: keep express's default (revalidate)
+  res.setHeader('Cache-Control', KNOWN_ASSET_VERSIONS.has(v)
+    ? 'public, max-age=31536000, immutable'
+    : 'no-store, private, max-age=0');
+};
+
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
-app.use('/admin', express.static(path.join(__dirname, 'admin')));
-app.use(express.static(path.join(__dirname, 'public')));
+app.use('/admin', express.static(path.join(__dirname, 'admin'), { setHeaders: assetCache }));
+app.use(express.static(path.join(__dirname, 'public'), { setHeaders: assetCache }));
 
 // ===== DB guard =====
 // Without a database every /api route would throw an opaque 500. Say so clearly instead.
