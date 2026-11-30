@@ -613,7 +613,8 @@ function initProductForm() {
       // it exists — a new product has no id until now.
       const saved = await res.json();
       const productId = editId || saved.id;
-      const failed = await saveRelated(productId, plans, collectFaqs(), collectReviews());
+      // Per-product reviews are no longer edited here, so they are left as they are.
+      const failed = await saveRelated(productId, plans, collectFaqs(), null);
 
       if (failed.length) {
         showToast(`Product saved, but ${failed.join(' and ')} failed`, 'error');
@@ -629,13 +630,13 @@ function initProductForm() {
   });
 }
 
-// Saves the three related lists. Returns the names of any that failed so the
-// product save is not reported as fully successful when part of it did not land.
+// Saves the related lists (reviews only when given). Returns the names of any that
+// failed so the product save is not reported as fully successful when part of it did not land.
 async function saveRelated(productId, plans, faqs, reviews) {
   const calls = [
     ['plans', `/api/products/${productId}/plans`, { plans }],
     ['FAQs', `/api/products/${productId}/faqs`, { faqs }],
-    ['reviews', `/api/products/${productId}/reviews`, { reviews }]
+    ...(Array.isArray(reviews) ? [['reviews', `/api/products/${productId}/reviews`, { reviews }]] : [])
   ];
 
   const failed = [];
@@ -697,7 +698,6 @@ async function editProduct(id) {
       const full = await res.json();
       (full.plans || []).forEach(addPlanRow);
       (full.faqs || []).forEach(addFaqRow);
-      (full.reviews || []).forEach(addReviewRow);
       refreshEmptyStates();
     }
   } catch (e) {
