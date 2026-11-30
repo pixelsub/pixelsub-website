@@ -357,17 +357,40 @@ async function initDB() {
 // ===== Middleware =====
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
-app.use(session({
-  secret: SESSION_SECRET,
-  resave: false,
-  saveUninitialized: false,
-  cookie: {
-    maxAge: 24 * 60 * 60 * 1000,
-    httpOnly: true,
-    sameSite: 'lax',
-    secure: IS_PROD
+// Sessions live in Postgres (survive deploys/restarts) and last a year for
+// customers, renewed on every visit, so a browser stays signed in. Admin rights
+// inside a session expire after ADMIN_SESSION_MS regardless (see below).
+const CUSTOMER_SESSION_MS = 365 * 24 * 60 * 60 * 1000;
+const ADMIN_SESSION_MS = 12 * 60 * 60 * 1000;
+const { PgSessionStore, loadSessionSecret } = require('./lib/pg-session-store');
+const sessionReady = (async () => {
+  let secret = SESSION_SECRET;
+  try { if (pool) secret = await loadSessionSecret(pool); } catch (e) { console.error('Session secret load failed:', e.message); }
+  return session({
+    secret,
+    store: pool ? new PgSessionStore(pool, { ttlMs: CUSTOMER_SESSION_MS }) : undefined,
+    resave: false,
+    saveUninitialized: false,
+    rolling: true, // each visit pushes the expiry forward
+    cookie: {
+      maxAge: CUSTOMER_SESSION_MS,
+      httpOnly: true,
+      sameSite: 'lax',
+      secure: IS_PROD
+    }
+  });
+})();
+app.use((req, res, next) => {
+  sessionReady.then(mw => mw(req, res, next), next);
+});
+// Admin rights expire on their own even though the cookie lasts a year.
+app.use((req, res, next) => {
+  if (req.session && req.session.isAdmin && !(req.session.adminUntil > Date.now())) {
+    delete req.session.isAdmin;
+    delete req.session.adminUntil;
   }
-}));
+  next();
+});
 
 // ===== Asset versions vs. caching =====
 // Pages link CSS/JS as file.css?v=<version>. During a deploy the new HTML can
@@ -476,6 +499,7 @@ app.post('/api/login', loginLimiter, (req, res) => {
   req.session.regenerate((err) => {
     if (err) return res.status(500).json({ error: 'Session error' });
     req.session.isAdmin = true;
+    req.session.adminUntil = Date.now() + ADMIN_SESSION_MS;
     req.session.save(() => res.json({ success: true }));
   });
 });
@@ -514,10 +538,11 @@ const publicCustomer = c => ({
 function signInCustomer(req, customerId) {
   return new Promise((resolve, reject) => {
     const wasAdmin = !!req.session.isAdmin;
+    const adminUntil = req.session.adminUntil;
     req.session.regenerate(err => {
       if (err) return reject(err);
       req.session.customerId = customerId;
-      if (wasAdmin) req.session.isAdmin = true;
+      if (wasAdmin) { req.session.isAdmin = true; req.session.adminUntil = adminUntil; }
       req.session.save(e => (e ? reject(e) : resolve()));
     });
   });
