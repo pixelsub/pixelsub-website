@@ -105,6 +105,7 @@ function navigateTo(page, { resetForm = true } = {}) {
     'dashboard': 'Dashboard',
     'products': 'Products',
     'orders': 'Orders',
+    'customers': 'Customers',
     'add-product': 'Add Product',
     'supplier': 'Supplier',
     'banners': 'Banners',
@@ -122,6 +123,7 @@ function navigateTo(page, { resetForm = true } = {}) {
   if (page === 'reviews') loadReviewScreenshots();
   if (page === 'add-product' && resetForm) resetProductForm();
   if (page === 'supplier') loadSupplierProducts();
+  if (page === 'customers') loadCustomers();
 
   // Close mobile sidebar
   document.getElementById('sidebar').classList.remove('active');
@@ -1379,3 +1381,71 @@ async function deleteReviewScreenshot(id) {
     showToast('Failed to delete', 'error');
   }
 }
+
+// ===== Customers =====
+// Everyone who made an account, with order count and spend. Search is
+// instant (client-side) by name, email or phone.
+let allCustomers = [];
+
+async function loadCustomers() {
+  const body = document.getElementById('custTableBody');
+  body.innerHTML = '<tr><td colspan="7" style="text-align:center;color:#999;padding:30px;">Loading…</td></tr>';
+  try {
+    const res = await fetch('/api/customers');
+    if (!res.ok) throw new Error(res.status === 401 ? 'Session expired — log in again' : 'Could not load customers');
+    allCustomers = await res.json();
+  } catch (e) {
+    allCustomers = [];
+    body.innerHTML = `<tr><td colspan="7" style="text-align:center;color:#e74c3c;padding:30px;">${esc(e.message)}</td></tr>`;
+    return;
+  }
+  const day = 24 * 60 * 60 * 1000;
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  document.getElementById('custTotal').textContent = allCustomers.length.toLocaleString();
+  document.getElementById('custBuyers').textContent = allCustomers.filter(c => c.paidOrders > 0).length.toLocaleString();
+  document.getElementById('custNew').textContent = allCustomers.filter(c => c.joinedAt && Date.now() - new Date(c.joinedAt) < 7 * day).length.toLocaleString();
+  document.getElementById('custToday').textContent = allCustomers.filter(c => c.joinedAt && new Date(c.joinedAt) >= today).length.toLocaleString();
+  renderCustomers();
+}
+
+function renderCustomers() {
+  const body = document.getElementById('custTableBody');
+  const q = document.getElementById('custSearch').value.trim().toLowerCase();
+  const f = document.getElementById('custFilter').value;
+  const digits = q.replace(/[^0-9]/g, '');
+  const shown = allCustomers.filter(c => {
+    if (f === 'buyers' && !(c.paidOrders > 0)) return false;
+    if (f === 'none' && c.orders > 0) return false;
+    if (!q) return true;
+    return String(c.name || '').toLowerCase().includes(q)
+      || String(c.email || '').toLowerCase().includes(q)
+      || (digits.length >= 3 && String(c.phone || '').replace(/[^0-9]/g, '').includes(digits));
+  });
+  document.getElementById('custCount').textContent =
+    q || f !== 'all' ? `${shown.length} of ${allCustomers.length} users` : `${allCustomers.length} users`;
+
+  if (!shown.length) {
+    body.innerHTML = `<tr><td colspan="7" style="text-align:center;color:#999;padding:30px;">${allCustomers.length ? 'No customer matches your search' : 'No customers yet'}</td></tr>`;
+    return;
+  }
+  const date = d => d ? new Date(d).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '—';
+  const signIn = { google: '<span class="cust-tag is-google"><i class="fab fa-google"></i> Google</span>',
+    email: '<span class="cust-tag"><i class="fas fa-envelope"></i> Email</span>',
+    'google+email': '<span class="cust-tag is-google"><i class="fab fa-google"></i> Google</span> <span class="cust-tag"><i class="fas fa-envelope"></i> Email</span>' };
+  body.innerHTML = shown.slice(0, 500).map(c => {
+    const name = c.name || String(c.email).split('@')[0];
+    return `<tr>
+      <td><div class="cust-who"><span class="cust-avatar">${esc((name.trim()[0] || '?').toUpperCase())}</span>
+        <div><strong>${esc(name)}</strong><small>${esc(c.email)}</small></div></div></td>
+      <td>${c.phone ? `<a href="tel:${esc(c.phone)}">${esc(c.phone)}</a>` : '<span style="color:#ccc;">—</span>'}</td>
+      <td>${signIn[c.signIn] || ''}</td>
+      <td><strong>${c.orders}</strong>${c.orders > c.paidOrders ? `<small class="cust-sub">${c.paidOrders} paid</small>` : ''}</td>
+      <td>${c.spent ? '৳' + Number(c.spent).toLocaleString() : '<span style="color:#ccc;">৳0</span>'}</td>
+      <td>${date(c.joinedAt)}</td>
+      <td>${date(c.lastOrderAt)}</td>
+    </tr>`;
+  }).join('') + (shown.length > 500 ? `<tr><td colspan="7" style="text-align:center;color:#999;">Showing first 500 — search to narrow down</td></tr>` : '');
+}
+
+document.getElementById('custSearch').addEventListener('input', renderCustomers);
+document.getElementById('custFilter').addEventListener('change', renderCustomers);

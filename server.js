@@ -1545,6 +1545,35 @@ app.get('/api/order-status/:id', statusLimiter, async (req, res) => {
   }
 });
 
+// ===== CUSTOMERS (admin) =====
+// Every registered customer with their order count and how much they have paid.
+// Password hashes never leave the server.
+app.get('/api/customers', requireAuth, async (req, res) => {
+  try {
+    const [people, orders] = await Promise.all([
+      pool.query('SELECT id, name, email, phone, google_id, password_hash, created_at FROM customers ORDER BY created_at DESC, id DESC LIMIT 10000'),
+      pool.query('SELECT customer_id, total, payment_status, created_at FROM orders WHERE customer_id IS NOT NULL')
+    ]);
+    const stats = new Map();
+    for (const o of orders.rows) {
+      const s = stats.get(o.customer_id) || { orders: 0, paidOrders: 0, spent: 0, lastOrderAt: null };
+      s.orders++;
+      if (o.payment_status === 'paid') { s.paidOrders++; s.spent += parseFloat(o.total) || 0; }
+      if (!s.lastOrderAt || new Date(o.created_at) > new Date(s.lastOrderAt)) s.lastOrderAt = o.created_at;
+      stats.set(o.customer_id, s);
+    }
+    res.json(people.rows.map(c => ({
+      id: c.id, name: c.name, email: c.email, phone: c.phone || '',
+      signIn: c.google_id && c.password_hash ? 'google+email' : c.google_id ? 'google' : 'email',
+      joinedAt: c.created_at,
+      ...(stats.get(c.id) || { orders: 0, paidOrders: 0, spent: 0, lastOrderAt: null })
+    })));
+  } catch (e) {
+    console.error('Customer list failed:', e.message);
+    res.status(500).json({ error: 'Could not load customers.' });
+  }
+});
+
 app.get('/api/orders', requireAuth, async (req, res) => {
   try {
     const result = await pool.query('SELECT * FROM orders ORDER BY created_at DESC');

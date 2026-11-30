@@ -6,7 +6,7 @@
   <title>Admin Panel — PixelSub</title>
   <link rel="icon" type="image/png" href="favicon.png?v=3">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-  <link rel="stylesheet" href="admin.css?v=20261201f">
+  <link rel="stylesheet" href="admin.css?v=20261201g">
 </head>
 <body>
 
@@ -46,6 +46,7 @@
         <a href="#" class="nav-item active" data-page="dashboard"><i class="fas fa-tachometer-alt"></i> Dashboard</a>
         <a href="#" class="nav-item" data-page="products"><i class="fas fa-box"></i> Products</a>
         <a href="#" class="nav-item" data-page="orders"><i class="fas fa-shopping-bag"></i> Orders</a>
+        <a href="#" class="nav-item" data-page="customers"><i class="fas fa-users"></i> Customers</a>
         <a href="#" class="nav-item" data-page="add-product"><i class="fas fa-plus-circle"></i> Add Product</a>
         <a href="#" class="nav-item" data-page="supplier"><i class="fas fa-truck-fast"></i> Supplier</a>
         <a href="#" class="nav-item" data-page="banners"><i class="fas fa-images"></i> Banners</a>
@@ -412,6 +413,64 @@
           </div>
         </div>
 
+        <!-- CUSTOMERS PAGE -->
+        <div class="page" id="page-customers">
+          <div class="stats-grid cust-stats">
+            <div class="stat-card">
+              <div class="stat-icon" style="background:#1560f0;"><i class="fas fa-users"></i></div>
+              <div class="stat-info"><h3 id="custTotal">0</h3><p>Total Users</p></div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-icon" style="background:#2ecc71;"><i class="fas fa-user-check"></i></div>
+              <div class="stat-info"><h3 id="custBuyers">0</h3><p>Users who bought</p></div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-icon" style="background:#8b5cf6;"><i class="fas fa-user-plus"></i></div>
+              <div class="stat-info"><h3 id="custNew">0</h3><p>New (last 7 days)</p></div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-icon" style="background:#f39c12;"><i class="fas fa-calendar-day"></i></div>
+              <div class="stat-info"><h3 id="custToday">0</h3><p>Joined today</p></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h3>All Customers</h3>
+              <span class="admin-badge" id="custCount">0 users</span>
+            </div>
+            <div class="card-body">
+              <div class="cust-toolbar">
+                <label class="cust-search">
+                  <i class="fas fa-magnifying-glass"></i>
+                  <input type="search" id="custSearch" placeholder="নাম, ইমেইল বা ফোন দিয়ে খুঁজুন…" autocomplete="off">
+                </label>
+                <select id="custFilter" aria-label="Filter customers">
+                  <option value="all">All users</option>
+                  <option value="buyers">Bought something</option>
+                  <option value="none">No orders yet</option>
+                </select>
+              </div>
+              <div class="table-responsive">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>Customer</th>
+                      <th>Phone</th>
+                      <th>Sign-in</th>
+                      <th>Orders</th>
+                      <th>Spent</th>
+                      <th>Joined</th>
+                      <th>Last order</th>
+                    </tr>
+                  </thead>
+                  <tbody id="custTableBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
         <!-- BANNERS PAGE -->
         <div class="page" id="page-banners">
           <div class="card">
@@ -598,6 +657,6 @@
     </div>
   </div>
 
-  <script src="admin.js?v=20261201f"></script>
+  <script src="admin.js?v=20261201g"></script>
 </body>
 </html>
