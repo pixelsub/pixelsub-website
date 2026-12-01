@@ -280,7 +280,7 @@
   <!-- Scroll to Top -->
   <button class="scroll-top" id="scrollTop" aria-label="উপরে যান"><i class="fas fa-chevron-up"></i></button>
 
-  <script src="script.js?v=20261202a"></script>
+  <script src="script.js?v=20261202b"></script>
   <script>
     // ===== Product Detail Page =====
     // Plans carry their own prices, so this page never calculates one — it
@@ -300,7 +300,9 @@
     document.addEventListener('DOMContentLoaded', async () => {
       applyBranding();
 
-      const productId = parseInt(new URLSearchParams(location.search).get('id'), 10);
+      // Pretty address /capcut-pro-subscription-14, or the old product.html?id=14.
+      const pathId = (location.pathname.match(/-(\d+)\/?$/) || [])[1];
+      const productId = parseInt(new URLSearchParams(location.search).get('id') || pathId, 10);
       if (!Number.isInteger(productId)) {
         location.href = 'index.html';
         return;
@@ -334,7 +336,8 @@
 
     function renderProduct() {
       const p = pdProduct;
-      document.title = `${p.name} — PixelSub`;
+      // The server already put a search-friendly title in the page; keep it.
+      if (!document.querySelector('link[rel="canonical"]')) document.title = `${p.name} — PixelSub`;
       document.getElementById('breadcrumbName').textContent = p.name;
 
       const img = document.getElementById('pdImage');

@@ -419,6 +419,118 @@ const assetCache = (res, filePath) => {
     : 'no-store, private, max-age=0');
 };
 
+// ===== SEO =====
+// Public address used in canonical links, the sitemap and structured data.
+const SITE_URL = String(process.env.SITE_URL || 'https://pixelsub.shop').replace(/\/+$/, '');
+
+// "🎬 CapCut Pro — Subscription" -> "capcut-pro-subscription". Same rule as
+// productSlug() in public/script.js.
+function productSlug(name) {
+  return String(name || '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'product';
+}
+const productPath = p => `/${productSlug(p.name)}-${p.id}`;
+const absUrl = u => !u ? `${SITE_URL}/favicon.png` : /^https?:\/\//i.test(u) ? u : `${SITE_URL}/${String(u).replace(/^\/+/, '')}`;
+const escAttr = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const plainText = s => String(s || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+
+app.get('/robots.txt', (req, res) => {
+  res.type('text/plain').send([
+    'User-agent: *',
+    'Allow: /',
+    'Disallow: /admin',
+    'Disallow: /api/',
+    'Disallow: /checkout',
+    'Disallow: /account',
+    'Disallow: /login',
+    'Disallow: /order-status',
+    'Disallow: /payment/',
+    '',
+    `Sitemap: ${SITE_URL}/sitemap.xml`,
+    ''
+  ].join('\n'));
+});
+
+app.get('/sitemap.xml', async (req, res) => {
+  const urls = [{ loc: `${SITE_URL}/`, priority: '1.0' }];
+  for (const page of ['about.html', 'warranty.html', 'refund.html', 'privacy.html', 'terms.html']) {
+    urls.push({ loc: `${SITE_URL}/${page}`, priority: '0.3' });
+  }
+  if (HAS_DB) {
+    try {
+      const rows = (await pool.query('SELECT id, name FROM products WHERE active IS NOT FALSE ORDER BY id')).rows;
+      rows.forEach(p => urls.push({ loc: SITE_URL + productPath(p), priority: '0.8' }));
+    } catch (e) { console.error('Sitemap products failed:', e.message); }
+  }
+  res.type('application/xml').send(
+    '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
+    urls.map(u => `  <url><loc>${escAttr(u.loc)}</loc><priority>${u.priority}</priority></url>`).join('\n') +
+    '\n</urlset>\n'
+  );
+});
+
+// Product pages get their own title, description, canonical link, social
+// preview and Product structured data in the HTML itself, so search engines
+// and link previews see them without running the page's JavaScript.
+// Pretty address: /capcut-pro-subscription-14 (old product.html?id=14 still works).
+let productTemplate = null;
+async function sendProductPage(req, res, id) {
+  if (!productTemplate) productTemplate = fs.readFileSync(path.join(__dirname, 'public', 'product.html'), 'utf8');
+  let html = productTemplate;
+  try {
+    const row = HAS_DB && Number.isInteger(id)
+      ? (await pool.query('SELECT * FROM products WHERE id = $1 AND active IS NOT FALSE', [id])).rows[0]
+      : null;
+    if (row) {
+      const plans = (await pool.query('SELECT price FROM product_plans WHERE product_id = $1 AND active = true', [id])).rows;
+      const prices = plans.map(p => parseFloat(p.price)).filter(n => n > 0);
+      const low = prices.length ? Math.min(...prices) : parseFloat(row.price) || 0;
+      const high = prices.length ? Math.max(...prices) : low;
+      const name = String(row.name || '').trim();
+      const cleanName = name.replace(/^[^\p{L}\p{N}]+/u, '').trim() || name;
+      const url = SITE_URL + productPath(row);
+      const desc = (plainText(row.description) || `${cleanName} অরিজিনাল প্রিমিয়াম অ্যাকাউন্ট বাংলাদেশে সেরা দামে।`).slice(0, 150) +
+        ` ৳${Math.round(low)} থেকে শুরু। bKash/Nagad/কার্ডে পেমেন্ট, দ্রুত ডেলিভারি, ওয়ারেন্টি সহ।`;
+      const title = `${cleanName} কিনুন বাংলাদেশে — ৳${Math.round(low)} থেকে | PixelSub`;
+      const image = absUrl(row.image);
+      const ld = {
+        '@context': 'https://schema.org', '@type': 'Product',
+        name: cleanName, description: desc, image: [image], sku: `PS-${row.id}`, url,
+        brand: { '@type': 'Brand', name: 'PixelSub' },
+        offers: prices.length > 1
+          ? { '@type': 'AggregateOffer', priceCurrency: 'BDT', lowPrice: low, highPrice: high, offerCount: prices.length,
+              availability: row.in_stock === false ? 'https://schema.org/OutOfStock' : 'https://schema.org/InStock', url }
+          : { '@type': 'Offer', priceCurrency: 'BDT', price: low,
+              availability: row.in_stock === false ? 'https://schema.org/OutOfStock' : 'https://schema.org/InStock', url }
+      };
+      const head = [
+        `<title>${escAttr(title)}</title>`,
+        `<meta name="description" content="${escAttr(desc)}">`,
+        `<link rel="canonical" href="${escAttr(url)}">`,
+        `<meta property="og:type" content="product">`,
+        `<meta property="og:site_name" content="PixelSub">`,
+        `<meta property="og:title" content="${escAttr(title)}">`,
+        `<meta property="og:description" content="${escAttr(desc)}">`,
+        `<meta property="og:url" content="${escAttr(url)}">`,
+        `<meta property="og:image" content="${escAttr(image)}">`,
+        `<meta name="twitter:card" content="summary_large_image">`,
+        `<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>`
+      ].join('\n  ');
+      html = html
+        .replace(/<title>[\s\S]*?<\/title>\s*/, '')
+        .replace(/<meta name="description"[^>]*>\s*/, '')
+        .replace('</head>', `  ${head}\n</head>`);
+    } else {
+      html = html.replace('</head>', '  <meta name="robots" content="noindex">\n</head>');
+    }
+  } catch (e) {
+    console.error('Product SEO render failed:', e.message);
+  }
+  res.type('html').set('Cache-Control', 'no-cache').send(html);
+}
+
+app.get(['/product.html', '/product'], (req, res) => sendProductPage(req, res, parseInt(req.query.id, 10)));
+app.get(/^\/([a-z0-9-]+)-(\d+)$/, (req, res) => sendProductPage(req, res, parseInt(req.params[1], 10)));
+
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 app.use('/admin', express.static(path.join(__dirname, 'admin'), { setHeaders: assetCache }));
 app.use(express.static(path.join(__dirname, 'public'), { setHeaders: assetCache }));

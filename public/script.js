@@ -399,8 +399,15 @@ function cardDescription(text) {
   return first.length > 110 ? first.slice(0, 107).trimEnd() + '…' : first;
 }
 
+// Search-friendly product address, e.g. /capcut-pro-subscription-14.
+// Same rule as productSlug() in server.js.
+function productSlug(name) {
+  return String(name || '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'product';
+}
+function productUrl(p) { return `/${productSlug(p.name)}-${p.id}`; }
+
 function createProductCard(product) {
-  const url = `product.html?id=${product.id}`;
+  const url = productUrl(product);
   const sold = product.inStock === false;
   const catName = categories.find(c => c.id === product.category)?.name || product.category || '';
   const badge = product.badge ? `<span class="pc-new">${CARD_BADGES[product.badge] || escapeAttr(product.badge)}</span>` : '';
@@ -554,7 +561,7 @@ function initSearch() {
 
     if (filtered.length > 0) {
       results.innerHTML = filtered.slice(0, 6).map(p => `
-        <div class="search-result-item" onclick="window.location.href='product.html?id=${p.id}'">
+        <div class="search-result-item" onclick="window.location.href='${productUrl(p)}'">
           <img src="${p.image}" alt="${p.name}">
           <div class="sr-info">
             <h4>${p.name}</h4>
