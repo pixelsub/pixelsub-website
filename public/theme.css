@@ -876,6 +876,9 @@ button.os-btn { border: 0; font: inherit; font-weight: 700; cursor: pointer; }
   .ps-hero-visual { height: 300px; max-width: 520px; width: 100%; margin: 0 auto; }
 }
 @media (max-width: 768px) {
+  /* Logo sits closer to the left: menu button pulled to the edge, smaller gap. */
+  .header-left { gap: 4px; }
+  .menu-toggle { margin-left: -8px; }
   .ps-hero { padding-top: 10px; }
   .ps-hero-card { width: calc(100% - 24px); border-radius: 22px; padding: 28px 20px 22px; gap: 22px; }
   .ps-hero-eyebrow { font-size: .82rem; margin-bottom: 16px; padding: 6px 12px 6px 10px; }
