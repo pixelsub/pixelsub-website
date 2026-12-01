@@ -157,6 +157,48 @@ async function loadDashboard() {
   } catch (e) {
     showToast('Failed to load dashboard', 'error');
   }
+  loadSalesStats();
+}
+
+const taka = n => '৳' + Math.round(Number(n) || 0).toLocaleString();
+
+async function loadSalesStats() {
+  const tbody = document.getElementById('salesTableBody');
+  try {
+    const res = await fetch('/api/stats/sales');
+    if (!res.ok) throw new Error();
+    const { totals, products } = await res.json();
+
+    document.getElementById('statSalesOrders').textContent = totals.orders;
+    document.getElementById('statRevenue').textContent = taka(totals.revenue);
+    document.getElementById('statCost').textContent = taka(totals.cost);
+    const profitEl = document.getElementById('statProfit');
+    profitEl.textContent = taka(totals.profit);
+    profitEl.style.color = totals.profit < 0 ? '#d13b3b' : '';
+
+    const note = document.getElementById('salesMissingCost');
+    if (totals.missingCost > 0) {
+      note.textContent = `⚠️ ${totals.missingCost}টা বিক্রির cost দেওয়া ছিল না, তাই সেগুলো profit হিসাবে ধরা হয়নি। Product edit করে plan-এ Cost বসান।`;
+      note.style.display = '';
+    } else {
+      note.style.display = 'none';
+    }
+
+    if (!products.length) {
+      tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;padding:20px;color:#999;">এখনো কোনো paid order নেই</td></tr>';
+      return;
+    }
+    tbody.innerHTML = products.map(p => `
+      <tr>
+        <td><strong>${esc(p.name)}</strong></td>
+        <td>${p.units}</td>
+        <td>${taka(p.revenue)}</td>
+        <td>${taka(p.cost)}${p.missingCost ? ` <span title="${p.missingCost}টার cost নেই" style="color:#b26a00;">⚠️</span>` : ''}</td>
+        <td><strong style="color:${p.profit < 0 ? '#d13b3b' : '#12a37f'};">${taka(p.profit)}</strong></td>
+      </tr>`).join('');
+  } catch (e) {
+    tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;padding:20px;color:#d13b3b;">Sales stats লোড হয়নি</td></tr>';
+  }
 }
 
 // ===== Products Table =====
@@ -222,6 +264,7 @@ function addPlanRow(plan = {}) {
     <input type="text" class="plan-sublabel" placeholder="30 days access" value="${esc(plan.sublabel)}">
     <input type="number" class="plan-price" placeholder="Price" min="0" step="1" value="${plan.price ?? ''}">
     <input type="number" class="plan-original" placeholder="Was" min="0" step="1" value="${plan.originalPrice ?? ''}">
+    <input type="number" class="plan-cost" placeholder="Cost" title="আপনার খরচ (শুধু admin দেখে)" min="0" step="any" value="${plan.cost ?? ''}">
     <select class="plan-delivery" title="Who delivers this plan">
       <option value="auto"${plan.delivery === 'manual' ? '' : ' selected'}>🤖 Auto</option>
       <option value="manual"${plan.delivery === 'manual' ? ' selected' : ''}>✋ Manual</option>
@@ -460,6 +503,7 @@ function collectPlans() {
     sublabel: row.querySelector('.plan-sublabel').value.trim(),
     price: row.querySelector('.plan-price').value,
     originalPrice: row.querySelector('.plan-original').value || null,
+    cost: row.querySelector('.plan-cost').value || null,
     delivery: row.querySelector('.plan-delivery').value
   })).filter(p => p.validity);
 }

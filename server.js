@@ -244,6 +244,8 @@ async function initDB() {
       -- Per-plan delivery: 'auto' (bot) or 'manual' (admin). NULL on older
       -- plans = "Shared" package is manual, everything else auto.
       ALTER TABLE product_plans ADD COLUMN IF NOT EXISTS delivery_mode VARCHAR(10);
+      -- What one unit of this plan costs us (admin only, for profit stats).
+      ALTER TABLE product_plans ADD COLUMN IF NOT EXISTS cost DECIMAL(10,2);
       -- Background colour behind the product logo (#rrggbb); empty = theme default.
       ALTER TABLE products ADD COLUMN IF NOT EXISTS image_bg VARCHAR(20) DEFAULT '';
 
@@ -815,10 +817,12 @@ function mapProduct(row, req) {
   };
 }
 
-function mapPlan(row) {
+// Cost is only sent to the admin, never to the storefront.
+function mapPlan(row, withCost = false) {
   const validity = row.validity || '';
   const pkg = row.package_type || '';
   return {
+    ...(withCost === true ? { cost: row.cost !== null && row.cost !== undefined ? parseFloat(row.cost) : null } : {}),
     id: row.id,
     validity,
     packageType: pkg,
@@ -875,7 +879,7 @@ app.get('/api/products/:id', async (req, res) => {
 
     res.json({
       ...mapProduct(result.rows[0], req),
-      plans: plans.rows.map(mapPlan),
+      plans: plans.rows.map(r => mapPlan(r, !!(req.session && req.session.isAdmin))),
       faqs: faqs.rows.map(r => ({ id: r.id, question: r.question, answer: r.answer })),
       reviews: reviews.rows.map(r => ({
         id: r.id, author: r.author, rating: r.rating, body: r.body, createdAt: r.created_at
@@ -961,7 +965,7 @@ app.put('/api/products/:id/plans', requireAuth, async (req, res) => {
     for (let i = 0; i < plans.length; i++) {
       const p = plans[i];
       await client.query(
-        'INSERT INTO product_plans (product_id, validity, package_type, sublabel, price, original_price, sort_order, delivery_mode) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)',
+        'INSERT INTO product_plans (product_id, validity, package_type, sublabel, price, original_price, sort_order, delivery_mode, cost) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)',
         [
           productId,
           String(p.validity).trim().slice(0, 100),
@@ -970,7 +974,8 @@ app.put('/api/products/:id/plans', requireAuth, async (req, res) => {
           Number(p.price),
           p.originalPrice ? Number(p.originalPrice) : null,
           i,
-          PLAN_DELIVERY.includes(p.delivery) ? p.delivery : 'auto'
+          PLAN_DELIVERY.includes(p.delivery) ? p.delivery : 'auto',
+          p.cost !== null && p.cost !== undefined && p.cost !== '' && Number(p.cost) >= 0 ? Number(p.cost) : null
         ]
       );
     }
@@ -980,7 +985,7 @@ app.put('/api/products/:id/plans', requireAuth, async (req, res) => {
       'SELECT * FROM product_plans WHERE product_id = $1 ORDER BY sort_order ASC, id ASC',
       [productId]
     );
-    res.json(saved.rows.map(mapPlan));
+    res.json(saved.rows.map(r => mapPlan(r, true)));
   } catch (e) {
     await client.query('ROLLBACK').catch(() => {});
     res.status(500).json({ error: e.message });
@@ -1278,6 +1283,7 @@ app.post('/api/orders', orderLimiter, async (req, res) => {
       const planId = parseInt(item.planId, 10);
 
       let unitPrice;
+      let unitCost = null;
       let planLabel = null;
 
       if (Number.isInteger(planId)) {
@@ -1289,6 +1295,7 @@ app.post('/api/orders', orderLimiter, async (req, res) => {
           return res.status(400).json({ error: 'Plan does not belong to that product.' });
         }
         unitPrice = parseFloat(plan.price);
+        if (plan.cost !== null && plan.cost !== undefined) unitCost = parseFloat(plan.cost);
         planLabel = [plan.validity, plan.package_type].filter(Boolean).join(' — ') || null;
       } else {
         // Product has no plans configured — use its own price.
@@ -1318,6 +1325,8 @@ app.post('/api/orders', orderLimiter, async (req, res) => {
         planId: Number.isInteger(planId) ? planId : null,
         plan: planLabel,
         price: unitPrice, lineTotal: unitPrice * qty,
+        // Our cost per unit at order time (admin profit stats only).
+        cost: unitCost,
         // Snapshot at order time so later edits to the product cannot change how
         // an already-paid order gets delivered.
         deliveryType,
@@ -1642,7 +1651,37 @@ app.get('/api/orders', requireAuth, async (req, res) => {
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
-const ALLOWED_ORDER_STATUSES = ['pending', 'confirmed', 'delivered', 'cancelled'];
+// Sales and profit from paid orders, overall and per product. Profit uses the
+// cost saved on each order line; a line sold before its plan had a cost is
+// counted as "no cost" so it doesn't inflate profit silently.
+app.get('/api/stats/sales', requireAuth, async (req, res) => {
+  try {
+    const result = await pool.query(
+      "SELECT items FROM orders WHERE payment_status = 'paid' AND COALESCE(status, '') <> 'cancelled'"
+    );
+    const totals = { orders: 0, units: 0, revenue: 0, cost: 0, profit: 0, missingCost: 0 };
+    const byProduct = new Map();
+    for (const o of result.rows) {
+      totals.orders++;
+      for (const it of asArray(o.items)) {
+        const qty = Number(it.qty) || 1;
+        const revenue = Number(it.lineTotal) || (Number(it.price) || 0) * qty;
+        const hasCost = it.cost !== null && it.cost !== undefined && it.cost !== '';
+        const cost = hasCost ? Number(it.cost) * qty : 0;
+        const key = it.productId || it.name;
+        const p = byProduct.get(key) || { productId: it.productId || null, name: it.name || '', units: 0, revenue: 0, cost: 0, profit: 0, missingCost: 0 };
+        p.units += qty; p.revenue += revenue;
+        if (hasCost) { p.cost += cost; p.profit += revenue - cost; } else { p.missingCost += qty; }
+        byProduct.set(key, p);
+        totals.units += qty; totals.revenue += revenue;
+        if (hasCost) { totals.cost += cost; totals.profit += revenue - cost; } else { totals.missingCost += qty; }
+      }
+    }
+    res.json({ totals, products: [...byProduct.values()].sort((a, b) => b.revenue - a.revenue) });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+const ALLOWED_ORDER_STATUSES =['pending', 'confirmed', 'delivered', 'cancelled'];
 
 app.put('/api/orders/:id/status', requireAuth, async (req, res) => {
   try {

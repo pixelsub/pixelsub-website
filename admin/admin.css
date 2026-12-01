@@ -626,10 +626,10 @@ body {
 
 .repeat-row:last-child { margin-bottom: 0; }
 
-/* validity | package | note | price | was | delivery | remove */
+/* validity | package | note | price | was | cost | delivery | remove */
 .repeat-row.plan-row,
 .plan-legend {
-  grid-template-columns: 1fr 0.9fr 1.1fr 84px 84px 118px 38px;
+  grid-template-columns: 1fr 0.9fr 1.1fr 84px 84px 84px 118px 38px;
 }
 .plan-delivery {
   padding: 8px 6px; border: 1px solid #dde3ee; border-radius: 8px;

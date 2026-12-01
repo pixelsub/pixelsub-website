@@ -118,6 +118,58 @@
               </div>
             </div>
           </div>
+          <div class="stats-grid" style="margin-top:24px;">
+            <div class="stat-card">
+              <div class="stat-icon" style="background:#7b4ddb;"><i class="fas fa-receipt"></i></div>
+              <div class="stat-info">
+                <h3 id="statSalesOrders">0</h3>
+                <p>Paid Orders</p>
+              </div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-icon" style="background:#1560f0;"><i class="fas fa-bangladeshi-taka-sign"></i></div>
+              <div class="stat-info">
+                <h3 id="statRevenue">৳0</h3>
+                <p>Total Sales</p>
+              </div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-icon" style="background:#e67e22;"><i class="fas fa-coins"></i></div>
+              <div class="stat-info">
+                <h3 id="statCost">৳0</h3>
+                <p>Total Cost</p>
+              </div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-icon" style="background:#12a37f;"><i class="fas fa-chart-line"></i></div>
+              <div class="stat-info">
+                <h3 id="statProfit">৳0</h3>
+                <p>Profit</p>
+              </div>
+            </div>
+          </div>
+          <div class="card" style="margin-top:24px;">
+            <div class="card-header"><h3>Sales &amp; Profit per Product</h3></div>
+            <div class="card-body">
+              <p id="salesMissingCost" style="display:none;margin:0 0 12px;color:#b26a00;font-size:0.85rem;"></p>
+              <div class="table-wrapper">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>Product</th>
+                      <th>Sold</th>
+                      <th>Sales</th>
+                      <th>Cost</th>
+                      <th>Profit</th>
+                    </tr>
+                  </thead>
+                  <tbody id="salesTableBody">
+                    <tr><td colspan="5" style="text-align:center;padding:20px;color:#999;">Loading...</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
           <div class="card" style="margin-top:24px;">
             <div class="card-header"><h3>Quick Actions</h3></div>
             <div class="card-body" style="display:flex;gap:12px;flex-wrap:wrap;">
@@ -346,6 +398,7 @@
                     <span>Note</span>
                     <span>Price</span>
                     <span>Was</span>
+                    <span>Cost</span>
                     <span>Delivery</span>
                     <span></span>
                   </div>
