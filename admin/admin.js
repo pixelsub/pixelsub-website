@@ -263,7 +263,6 @@ function addPlanRow(plan = {}) {
     <input type="text" class="plan-package" placeholder="Shared" value="${esc(plan.packageType)}">
     <input type="text" class="plan-sublabel" placeholder="30 days access" value="${esc(plan.sublabel)}">
     <input type="number" class="plan-price" placeholder="Price" min="0" step="1" value="${plan.price ?? ''}">
-    <input type="number" class="plan-original" placeholder="Was" min="0" step="1" value="${plan.originalPrice ?? ''}">
     <input type="number" class="plan-cost" placeholder="Cost" title="আপনার খরচ (শুধু admin দেখে)" min="0" step="any" value="${plan.cost ?? ''}">
     <select class="plan-delivery" title="Who delivers this plan">
       <option value="auto"${plan.delivery === 'manual' ? '' : ' selected'}>🤖 Auto</option>
@@ -502,7 +501,7 @@ function collectPlans() {
     packageType: row.querySelector('.plan-package').value.trim(),
     sublabel: row.querySelector('.plan-sublabel').value.trim(),
     price: row.querySelector('.plan-price').value,
-    originalPrice: row.querySelector('.plan-original').value || null,
+    originalPrice: null,
     cost: row.querySelector('.plan-cost').value || null,
     delivery: row.querySelector('.plan-delivery').value
   })).filter(p => p.validity);
