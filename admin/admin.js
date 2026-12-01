@@ -118,7 +118,7 @@ function navigateTo(page, { resetForm = true } = {}) {
   if (page === 'dashboard') loadDashboard();
   if (page === 'products') loadProducts();
   if (page === 'orders') loadOrders();
-  if (page === 'settings') { loadSettings(); loadIntegration(); }
+  if (page === 'settings') { loadSettings(); loadIntegration(); loadAccSyncKey(); }
   if (page === 'banners') loadBanners();
   if (page === 'reviews') loadReviewScreenshots();
   if (page === 'add-product' && resetForm) resetProductForm();
@@ -1092,6 +1092,22 @@ function initSettingsForm() {
       showToast('Failed to save', 'error');
     }
   });
+}
+
+// ===== Accounting sync key =====
+async function loadAccSyncKey() {
+  const el = document.getElementById('accSyncKey');
+  try {
+    const res = await fetch('/api/accounting/key');
+    if (!res.ok) throw new Error();
+    el.textContent = (await res.json()).key || '—';
+  } catch (e) {
+    el.textContent = 'লোড হয়নি';
+  }
+}
+function copyAccSyncKey() {
+  const key = document.getElementById('accSyncKey').textContent.trim();
+  navigator.clipboard.writeText(key).then(() => showToast('Key কপি হয়েছে'), () => showToast('Copy হয়নি', 'error'));
 }
 
 // ===== Helpers =====

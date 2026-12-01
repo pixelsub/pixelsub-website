@@ -6,7 +6,7 @@
   <title>Admin Panel — PixelSub</title>
   <link rel="icon" type="image/png" href="favicon.png?v=3">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-  <link rel="stylesheet" href="admin.css?v=20261202e">
+  <link rel="stylesheet" href="admin.css?v=20261202f">
 </head>
 <body>
 
@@ -583,6 +583,17 @@
 
         <!-- SETTINGS PAGE -->
         <div class="page" id="page-settings">
+          <div class="card" style="margin-bottom:24px;">
+            <div class="card-header"><h3>📒 Accounting Sync</h3></div>
+            <div class="card-body">
+              <p style="margin:0 0 10px;line-height:1.7;">PC-র <strong>PixelSub Accounts</strong> app-এর সেটিংসে এই key একবার বসালে ওয়েবসাইটের প্রতিটা paid order নিজে থেকে "বিক্রি"-তে যোগ হবে।</p>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+                <code id="accSyncKey" style="font-size:0.95rem;padding:8px 12px;background:#f6f7f9;border-radius:8px;word-break:break-all;">লোড হচ্ছে…</code>
+                <button type="button" class="btn btn-outline btn-sm" onclick="copyAccSyncKey()"><i class="fas fa-copy"></i> Copy</button>
+              </div>
+              <p style="margin:10px 0 0;color:#888;font-size:0.82rem;">এই key দিয়ে শুধু বিক্রির তালিকা পড়া যায়। ADMIN_KEY বদলালে এটাও বদলে যাবে।</p>
+            </div>
+          </div>
           <div class="card">
             <div class="card-header"><h3>Site Settings</h3></div>
             <div class="card-body">
@@ -710,6 +721,6 @@
     </div>
   </div>
 
-  <script src="admin.js?v=20261202e"></script>
+  <script src="admin.js?v=20261202f"></script>
 </body>
 </html>

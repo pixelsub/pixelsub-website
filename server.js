@@ -1685,6 +1685,75 @@ app.get('/api/stats/sales', requireAuth, async (req, res) => {
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
+// ===== Accounting sync =====
+// The owner's PC accounting app (a local HTML file) pulls paid website orders
+// from here. It uses its own read-only key, derived from ADMIN_KEY so there is
+// nothing extra to configure; changing ADMIN_KEY changes this key too.
+function accountingSyncKey() {
+  if (!ADMIN_KEY) return '';
+  return crypto.createHmac('sha256', ADMIN_KEY).update('pixelsub-accounting-sync').digest('base64url').slice(0, 32);
+}
+function accountingKeyMatches(submitted) {
+  const key = accountingSyncKey();
+  if (!key || typeof submitted !== 'string' || !submitted) return false;
+  const a = crypto.createHash('sha256').update(submitted.trim()).digest();
+  const b = crypto.createHash('sha256').update(key).digest();
+  return crypto.timingSafeEqual(a, b);
+}
+
+app.get('/api/accounting/key', requireAuth, (req, res) => {
+  res.json({ key: accountingSyncKey() });
+});
+
+// The accounting file is opened from disk (origin "null"), so this endpoint
+// allows any origin; the key in the header is what protects it. No cookies.
+app.options('/api/accounting/sales', (req, res) => {
+  res.set({
+    'Access-Control-Allow-Origin': '*',
+    'Access-Control-Allow-Methods': 'GET',
+    'Access-Control-Allow-Headers': 'X-Sync-Key',
+    'Access-Control-Max-Age': '86400'
+  });
+  res.sendStatus(204);
+});
+
+const dhakaDate = d => new Date(d).toLocaleDateString('en-CA', { timeZone: 'Asia/Dhaka' });
+
+app.get('/api/accounting/sales', statusLimiter, async (req, res) => {
+  res.set('Access-Control-Allow-Origin', '*');
+  if (!accountingKeyMatches(req.get('X-Sync-Key'))) return res.status(401).json({ error: 'Wrong sync key' });
+  try {
+    const result = await pool.query(
+      "SELECT id, customer_name, customer_phone, items, total, payment_method, paid_at, created_at FROM orders WHERE payment_status = 'paid' AND COALESCE(status, '') <> 'cancelled' ORDER BY id ASC"
+    );
+    const sales = [];
+    for (const o of result.rows) {
+      const when = o.paid_at || o.created_at;
+      asArray(o.items).forEach((it, i) => {
+        const qty = Number(it.qty) || 1;
+        const lineTotal = Number(it.lineTotal) || (Number(it.price) || 0) * qty;
+        sales.push({
+          ref: `W${o.id}-${i}`,
+          orderId: o.id,
+          date: dhakaDate(when),
+          customer: o.customer_name && o.customer_name !== 'Guest' ? o.customer_name : (o.customer_phone || ''),
+          phone: o.customer_phone || '',
+          product: it.plan ? `${it.name} — ${it.plan}` : it.name,
+          qty,
+          price: qty ? lineTotal / qty : lineTotal,
+          cost: it.cost !== null && it.cost !== undefined && it.cost !== '' ? Number(it.cost) : null,
+          total: lineTotal,
+          method: String(o.payment_method || 'eps').toUpperCase()
+        });
+      });
+    }
+    res.json({ sales });
+  } catch (e) {
+    console.error('Accounting sync failed:', e.message);
+    res.status(500).json({ error: 'Could not load sales' });
+  }
+});
+
 const ALLOWED_ORDER_STATUSES =['pending', 'confirmed', 'delivered', 'cancelled'];
 
 app.put('/api/orders/:id/status', requireAuth, async (req, res) => {
