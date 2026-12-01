@@ -9,6 +9,7 @@ const crypto = require('crypto');
 const path = require('path');
 const fs = require('fs');
 const { Pool } = require('pg');
+const compression = require('compression');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -16,6 +17,9 @@ const IS_PROD = process.env.NODE_ENV === 'production';
 
 // Behind a proxy (Railway/Render/Heroku) so secure cookies and rate-limit IPs work.
 if (IS_PROD) app.set('trust proxy', 1);
+
+// gzip HTML, CSS, JS and JSON (CSS shrinks from ~120KB to ~25KB).
+app.use(compression());
 
 // ===== Session secret =====
 // Prefer a configured secret. If none is set we generate a random one rather than
@@ -411,6 +415,12 @@ for (const dir of ['public', 'admin']) {
   } catch (e) { /* folder missing — nothing to collect */ }
 }
 const assetCache = (res, filePath) => {
+  // Logos and payment badges rarely change: let browsers keep them a week
+  // instead of re-checking every image on every visit.
+  if (/\.(png|webp|jpe?g|svg|gif|ico)$/i.test(filePath)) {
+    res.setHeader('Cache-Control', 'public, max-age=604800, stale-while-revalidate=86400');
+    return;
+  }
   if (!/\.(css|js)$/i.test(filePath)) return;
   const v = res.req && res.req.query ? String(res.req.query.v || '') : '';
   if (!v) return; // unversioned: keep express's default (revalidate)
