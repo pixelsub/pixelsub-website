@@ -1362,7 +1362,8 @@ app.post('/api/orders', orderLimiter, async (req, res) => {
     const delivery = pricedItems.map((it, index) => ({
       index, type: it.deliveryType, status: 'pending', text: '', error: ''
     }));
-    const merchantTxnId = `PX${crypto.randomBytes(8).toString('hex').toUpperCase()}`;
+    // EPS wants a unique, digits-only id of at least 10 digits: time (13) + 6 random digits.
+    const merchantTxnId = `${Date.now()}${String(crypto.randomInt(0, 1000000)).padStart(6, '0')}`;
     const accessToken = crypto.randomBytes(24).toString('base64url');
 
     const inserted = await pool.query(
