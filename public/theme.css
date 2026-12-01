@@ -877,23 +877,27 @@ button.os-btn { border: 0; font: inherit; font-weight: 700; cursor: pointer; }
   .ps-hero-visual { height: 300px; max-width: 520px; width: 100%; margin: 0 auto; }
 }
 @media (max-width: 768px) {
-  .ps-hero { padding-top: 12px; }
-  .ps-hero-card { width: calc(100% - 24px); border-radius: 22px; padding: 34px 22px 26px; gap: 18px; }
-  .ps-hero-trust { grid-template-columns: repeat(2, auto); }
-  /* One row of tiles on phones keeps the hero close to one screen tall. */
-  .ps-hero-visual { height: 150px; }
-  .ps-orbit { inset: 8px 2% 30px; gap: 12px; grid-template-rows: 1fr; transform: rotate(-4deg); }
-  .ps-tile-4, .ps-tile-5, .ps-tile-6 { display: none; }
-  .ps-tile-2 { transform: none; }
-  .ps-float-order { left: auto; right: 0; bottom: 0; }
-  .ps-float { padding: 9px 12px 9px 9px; }
-  .ps-float-icon { width: 32px; height: 32px; border-radius: 10px; }
-  .ps-float strong { font-size: .85rem; }
-  .ps-float small { font-size: .72rem; }
-}
-@media (max-width: 420px) {
-  .ps-btn { width: 100%; }
-  .ps-float-warranty { display: none; }
+  .ps-hero { padding-top: 10px; }
+  .ps-hero-card { width: calc(100% - 24px); border-radius: 22px; padding: 28px 20px 22px; gap: 22px; }
+  .ps-hero-eyebrow { font-size: .82rem; margin-bottom: 16px; padding: 6px 12px 6px 10px; }
+  .ps-hero h1 { font-size: clamp(1.75rem, 7.4vw, 2.3rem); margin-bottom: 14px; }
+  .ps-hero-lead { font-size: 1rem; line-height: 1.7; margin-bottom: 22px; }
+  /* Two equal, full-width buttons. */
+  .ps-hero-ctas { flex-direction: column; gap: 10px; margin-bottom: 22px; }
+  .ps-btn { width: 100%; min-height: 50px; font-size: 1rem; }
+  .ps-hero-trust { grid-template-columns: 1fr 1fr; gap: 12px 14px; padding-top: 18px; }
+  .ps-hero-trust li { font-size: .9rem; }
+  /* Phones: one straight row of four logos, no floating cards on top of them. */
+  .ps-hero-visual { height: auto; max-width: none; }
+  .ps-orbit {
+    position: static; inset: auto; transform: none;
+    grid-template-columns: repeat(4, 1fr); grid-template-rows: none; gap: 10px;
+  }
+  .ps-tile { aspect-ratio: 1; border-radius: 18px; animation: none; transform: none; }
+  .ps-tile img { width: 64%; height: 64%; padding: 7px; border-radius: 12px; }
+  .ps-tile-4 { display: grid; }
+  .ps-tile-5, .ps-tile-6 { display: none; }
+  .ps-float { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .ps-tile, .ps-hero-pulse { animation: none; }
