@@ -1662,8 +1662,12 @@ app.get('/api/stats/sales', requireAuth, async (req, res) => {
     const totals = { orders: 0, units: 0, revenue: 0, cost: 0, profit: 0, missingCost: 0 };
     const byProduct = new Map();
     for (const o of result.rows) {
+      // Orders placed before cost tracking existed have no "cost" key on their
+      // lines; they stay on the Orders page but are left out of these stats.
+      const lines = asArray(o.items).filter(it => it && Object.prototype.hasOwnProperty.call(it, 'cost'));
+      if (lines.length === 0) continue;
       totals.orders++;
-      for (const it of asArray(o.items)) {
+      for (const it of lines) {
         const qty = Number(it.qty) || 1;
         const revenue = Number(it.lineTotal) || (Number(it.price) || 0) * qty;
         const hasCost = it.cost !== null && it.cost !== undefined && it.cost !== '';
