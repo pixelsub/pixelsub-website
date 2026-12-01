@@ -1181,9 +1181,10 @@ function renderOrders() {
   }).join('');
 }
 
-// Paid, not cancelled, and at least one manual (admin-delivered) item still to deliver.
+// Paid, not cancelled or marked Delivered, and at least one manual
+// (admin-delivered) item still to deliver.
 function needsManualDelivery(o) {
-  if (o.payment_status !== 'paid' || o.status === 'cancelled') return false;
+  if (o.payment_status !== 'paid' || o.status === 'cancelled' || o.status === 'delivered') return false;
   const delivery = orderDelivery(o);
   return orderItems(o).some((it, i) => it.deliveryType !== 'personal' && (delivery[i] || {}).status !== 'delivered');
 }
