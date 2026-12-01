@@ -2034,6 +2034,58 @@ async function start() {
   if (HAS_DB) {
     syncSupplierStockQuietly(0);
     setInterval(() => syncSupplierStockQuietly(0), 60 * 1000).unref();
+    runOrderAutomation();
+    setInterval(runOrderAutomation, 60 * 1000).unref();
+  }
+}
+
+// ===== Order automation (runs every minute) =====
+// 1. An order still unpaid 15 minutes after it was placed is cancelled. EPS is
+//    asked first, so a customer who paid but never came back to the site gets
+//    their order confirmed and delivered instead. If EPS can't be reached the
+//    order is left for the next run.
+// 2. Paid orders that aren't marked delivered/cancelled get their status
+//    recomputed, so an order shows "delivered" as soon as every item is.
+const UNPAID_CANCEL_MINUTES = 15;
+let orderAutomationRunning = false;
+
+async function runOrderAutomation() {
+  if (orderAutomationRunning) return;
+  orderAutomationRunning = true;
+  try {
+    const stale = await pool.query(
+      `SELECT id, merchant_txn_id FROM orders
+        WHERE payment_status = 'unpaid' AND created_at < $1
+        ORDER BY id LIMIT 50`,
+      [new Date(Date.now() - UNPAID_CANCEL_MINUTES * 60 * 1000)]
+    );
+    for (const o of stale.rows) {
+      try {
+        if (o.merchant_txn_id) {
+          let check;
+          try { check = await eps.checkPayment(o.merchant_txn_id); } catch (e) { continue; }
+          if (check.paid) { await settleOrderPayment(o.id, null); continue; }
+        }
+        const r = await pool.query(
+          "UPDATE orders SET payment_status = 'failed', status = 'cancelled' WHERE id = $1 AND payment_status = 'unpaid'",
+          [o.id]
+        );
+        if (r.rowCount > 0) console.log(`Order ${o.id}: unpaid after ${UNPAID_CANCEL_MINUTES} min, cancelled.`);
+      } catch (e) {
+        console.error(`Auto-cancel check failed for order ${o.id}:`, e.message);
+      }
+    }
+
+    const open = await pool.query(
+      "SELECT id FROM orders WHERE payment_status = 'paid' AND COALESCE(status, '') NOT IN ('delivered', 'cancelled')"
+    );
+    for (const o of open.rows) {
+      try { await syncOrderStatus(o.id); } catch (e) { console.error(`Status sync failed for order ${o.id}:`, e.message); }
+    }
+  } catch (e) {
+    console.error('Order automation failed:', e.message);
+  } finally {
+    orderAutomationRunning = false;
   }
 }
 

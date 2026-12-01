@@ -1123,16 +1123,19 @@ function renderOrders() {
   const tbody = document.getElementById('ordersTableBody');
   if (!tbody) return;
 
-  const counts = { all: allOrders.length, pending: 0, delivered: 0, cancelled: 0 };
+  const counts = { all: allOrders.length, pending: 0, delivered: 0, cancelled: 0, manual: 0 };
   for (const o of allOrders) {
     if (counts[o.status] !== undefined && o.status !== 'all') counts[o.status]++;
+    if (needsManualDelivery(o)) counts.manual++;
   }
   for (const [key, val] of Object.entries(counts)) {
     const badge = document.getElementById('tabCount' + key[0].toUpperCase() + key.slice(1));
     if (badge) badge.textContent = val;
   }
 
-  const orders = orderFilter === 'all' ? allOrders : allOrders.filter(o => o.status === orderFilter);
+  const orders = orderFilter === 'all' ? allOrders
+    : orderFilter === 'manual' ? allOrders.filter(needsManualDelivery)
+    : allOrders.filter(o => o.status === orderFilter);
   document.getElementById('orderCount').textContent = `${orders.length} orders`;
 
   if (orders.length === 0) {
@@ -1148,7 +1151,7 @@ function renderOrders() {
       const statusColor = statusColors[o.status] || '#999';
 
       return `
-        <tr>
+        <tr class="order-row" data-order-id="${o.id}" style="cursor:pointer;" title="ক্লিক করলে WhatsApp নম্বর দেখাবে">
           <td><strong>#${o.id}</strong></td>
           <td>
             <strong>${esc(o.customer_name)}</strong><br>
@@ -1176,6 +1179,60 @@ function renderOrders() {
         </tr>
       `;
   }).join('');
+}
+
+// Paid, not cancelled, and at least one manual (admin-delivered) item still to deliver.
+function needsManualDelivery(o) {
+  if (o.payment_status !== 'paid' || o.status === 'cancelled') return false;
+  const delivery = orderDelivery(o);
+  return orderItems(o).some((it, i) => it.deliveryType !== 'personal' && (delivery[i] || {}).status !== 'delivered');
+}
+
+// Bangladeshi local numbers (01XXXXXXXXX) need the 880 country code for wa.me.
+function waNumber(phone) {
+  let p = String(phone || '').replace(/[^0-9]/g, '');
+  if (/^01\d{9}$/.test(p)) p = '88' + p;
+  return p;
+}
+
+// Clicking an order row (not its buttons or boxes) shows the customer's WhatsApp number.
+document.addEventListener('click', e => {
+  const row = e.target.closest('#ordersTableBody tr.order-row');
+  if (!row || e.target.closest('button, a, select, textarea, input, pre')) return;
+  showOrderContact(parseInt(row.dataset.orderId, 10));
+});
+
+function showOrderContact(id) {
+  const o = allOrders.find(x => x.id === id);
+  if (!o) return;
+  document.getElementById('orderContactModal')?.remove();
+  const phone = String(o.customer_phone || '').trim();
+  const wa = waNumber(phone);
+  const box = document.createElement('div');
+  box.id = 'orderContactModal';
+  box.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,.45);display:flex;align-items:center;justify-content:center;z-index:2000;padding:16px;';
+  box.innerHTML = `
+    <div style="background:#fff;border-radius:14px;padding:22px;max-width:360px;width:100%;box-shadow:0 20px 50px rgba(0,0,0,.25);">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+        <strong style="font-size:1.05rem;">Order #${o.id}</strong>
+        <button type="button" data-close style="border:0;background:none;font-size:1.3rem;cursor:pointer;color:#888;">&times;</button>
+      </div>
+      <div style="color:#666;font-size:0.85rem;">${esc(o.customer_name || 'Guest')}</div>
+      <div style="font-size:0.8rem;color:#888;margin-top:10px;">WhatsApp নম্বর</div>
+      <div style="font-size:1.4rem;font-weight:700;letter-spacing:.5px;margin:2px 0 14px;">${phone ? esc(phone) : '<span style="color:#c0392b;font-size:1rem;">নম্বর নেই</span>'}</div>
+      ${phone ? `
+      <div style="display:flex;gap:8px;">
+        <button type="button" class="btn btn-outline btn-sm" data-copy><i class="fas fa-copy"></i> Copy</button>
+        <a class="btn btn-primary btn-sm" style="background:#25D366;border-color:#25D366;" href="https://wa.me/${wa}" target="_blank" rel="noopener"><i class="fab fa-whatsapp"></i> WhatsApp-এ খুলুন</a>
+      </div>` : ''}
+    </div>`;
+  box.addEventListener('click', ev => {
+    if (ev.target === box || ev.target.closest('[data-close]')) box.remove();
+    if (ev.target.closest('[data-copy]')) {
+      navigator.clipboard.writeText(phone).then(() => showToast('নম্বর কপি হয়েছে'), () => showToast('Copy হয়নি', 'error'));
+    }
+  });
+  document.body.appendChild(box);
 }
 
 function orderItems(o) {
@@ -1314,6 +1371,16 @@ async function loadOrders() {
     showToast('Failed to load orders', 'error');
   }
 }
+
+// While the Orders page is open, pick up auto-cancels and deliveries every 20s.
+// Skipped while the admin is typing (e.g. delivery details) so nothing is lost.
+setInterval(() => {
+  const page = document.getElementById('page-orders');
+  if (document.hidden || !page || !page.classList.contains('active')) return;
+  if (page.contains(document.activeElement) && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) return;
+  if ([...page.querySelectorAll('textarea')].some(t => t.value.trim())) return;
+  loadOrders();
+}, 20000);
 
 async function updateOrderStatus(orderId, status) {
   try {

@@ -6,7 +6,7 @@
   <title>Admin Panel — PixelSub</title>
   <link rel="icon" type="image/png" href="favicon.png?v=3">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-  <link rel="stylesheet" href="admin.css?v=20261202b">
+  <link rel="stylesheet" href="admin.css?v=20261202d">
 </head>
 <body>
 
@@ -442,6 +442,7 @@
                 <button class="order-tab" data-status="pending" onclick="setOrderFilter('pending')">⏳ Pending <span class="order-tab-count" id="tabCountPending">0</span></button>
                 <button class="order-tab" data-status="delivered" onclick="setOrderFilter('delivered')">📦 Delivered <span class="order-tab-count" id="tabCountDelivered">0</span></button>
                 <button class="order-tab" data-status="cancelled" onclick="setOrderFilter('cancelled')">❌ Cancelled <span class="order-tab-count" id="tabCountCancelled">0</span></button>
+                <button class="order-tab" data-status="manual" onclick="setOrderFilter('manual')">✋ Manual Delivery <span class="order-tab-count" id="tabCountManual">0</span></button>
               </div>
               <div class="table-responsive">
                 <table class="data-table">
@@ -709,6 +710,6 @@
     </div>
   </div>
 
-  <script src="admin.js?v=20261202b"></script>
+  <script src="admin.js?v=20261202d"></script>
 </body>
 </html>
