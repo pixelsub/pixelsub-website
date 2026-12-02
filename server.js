@@ -1898,19 +1898,45 @@ app.get('/api/telegram/status', requireAuth, async (req, res) => {
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
-// Picks the chat that most recently messaged the bot (the owner sends /start first).
+// Finds the owner's chat: either the Telegram ID typed in the admin panel, or
+// the chat that most recently messaged the bot (after /start). A confirmation
+// message is sent first, and the chat is saved only if it arrives.
 app.post('/api/telegram/connect', requireAuth, async (req, res) => {
   try {
-    const updates = await tgCall('getUpdates', { limit: 50 });
-    const msg = [...updates].reverse().map(u => u.message || u.edited_message).find(m => m && m.chat && m.chat.type === 'private');
-    if (!msg) return res.status(404).json({ error: 'Bot কোনো মেসেজ পায়নি। Telegram-এ আপনার bot-কে /start লিখে পাঠিয়ে আবার চাপুন।' });
+    let chatId = String((req.body && req.body.chatId) || '').trim();
+    let who = '';
+    if (chatId) {
+      if (!/^-?\d{5,20}$/.test(chatId)) return res.status(400).json({ error: 'Telegram ID শুধু সংখ্যা হয় (যেমন 123456789)।' });
+    } else {
+      let updates;
+      try {
+        updates = await tgCall('getUpdates', { limit: 50 });
+      } catch (e) {
+        if (/webhook/i.test(e.message)) {
+          return res.status(409).json({ error: 'এই bot অন্য একটা সার্ভিসে (webhook) যুক্ত, তাই মেসেজ পড়া যাচ্ছে না। নিচের ঘরে আপনার Telegram ID বসিয়ে Connect চাপুন।', needId: true });
+        }
+        throw e;
+      }
+      const msg = [...updates].reverse().map(u => u.message || u.edited_message).find(m => m && m.chat && m.chat.type === 'private');
+      if (!msg) return res.status(404).json({ error: 'Bot কোনো মেসেজ পায়নি। Bot-কে /start পাঠিয়ে আবার চাপুন, অথবা নিচের ঘরে আপনার Telegram ID বসান।', needId: true });
+      chatId = String(msg.chat.id);
+      who = [msg.chat.first_name, msg.chat.last_name].filter(Boolean).join(' ') || msg.chat.username || '';
+    }
+    try {
+      await tgCall('sendMessage', { chat_id: chatId, text: '✅ <b>PixelSub</b> যুক্ত হয়েছে। এখন থেকে নতুন order-এর খবর এখানে আসবে।', parse_mode: 'HTML' });
+    } catch (e) {
+      return res.status(400).json({
+        error: /chat not found|bot was blocked|can't initiate/i.test(e.message)
+          ? 'এই ID-তে মেসেজ পাঠানো গেল না। আগে Telegram-এ bot-টা খুলে যেকোনো একটা মেসেজ পাঠান, তারপর আবার Connect চাপুন।'
+          : e.message,
+        needId: true
+      });
+    }
     await pool.query(
       "INSERT INTO settings (key, value) VALUES ('botNotifyChatId', $1) ON CONFLICT (key) DO UPDATE SET value = $1",
-      [String(msg.chat.id)]
+      [chatId]
     );
-    const who = [msg.chat.first_name, msg.chat.last_name].filter(Boolean).join(' ') || msg.chat.username || String(msg.chat.id);
-    await tgNotify(`✅ <b>PixelSub</b> যুক্ত হয়েছে। এখন থেকে নতুন order-এর খবর এখানে আসবে।`);
-    res.json({ chatId: String(msg.chat.id), name: who });
+    res.json({ chatId, name: who || chatId });
   } catch (e) { res.status(400).json({ error: e.message }); }
 });
 

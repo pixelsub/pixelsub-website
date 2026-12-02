@@ -6,7 +6,7 @@
   <title>Admin Panel — PixelSub</title>
   <link rel="icon" type="image/png" href="favicon.png?v=3">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-  <link rel="stylesheet" href="admin.css?v=20261203a">
+  <link rel="stylesheet" href="admin.css?v=20261203b">
 </head>
 <body>
 
@@ -593,6 +593,10 @@
                 <li>Railway → আপনার সার্ভিস → <strong>Variables</strong>-এ <code>TELEGRAM_NOTIFY_TOKEN</code> নামে token বসিয়ে redeploy করুন।</li>
                 <li>Telegram-এ নিজের bot-কে <code>/start</code> পাঠান, তারপর নিচের <strong>Connect</strong> চাপুন।</li>
               </ol>
+              <div style="margin-bottom:10px;">
+                <input type="text" id="tgChatId" inputmode="numeric" placeholder="Telegram ID (যেমন 123456789)" style="width:100%;max-width:280px;padding:8px 10px;border:1px solid #ddd;border-radius:8px;">
+                <div style="font-size:0.8rem;color:#777;margin-top:4px;">ID জানতে Telegram-এ <strong>@userinfobot</strong>-কে যেকোনো মেসেজ দিন। খালি রাখলে bot নিজে খুঁজবে।</div>
+              </div>
               <div style="display:flex;gap:8px;flex-wrap:wrap;">
                 <button type="button" class="btn btn-primary btn-sm" onclick="tgConnect()"><i class="fab fa-telegram-plane"></i> Connect</button>
                 <button type="button" class="btn btn-outline btn-sm" onclick="tgTest()"><i class="fas fa-paper-plane"></i> Test মেসেজ পাঠান</button>
@@ -737,6 +741,6 @@
     </div>
   </div>
 
-  <script src="admin.js?v=20261203a"></script>
+  <script src="admin.js?v=20261203b"></script>
 </body>
 </html>

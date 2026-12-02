@@ -1121,9 +1121,18 @@ async function loadTgStatus() {
 }
 async function tgConnect() {
   try {
-    const res = await fetch('/api/telegram/connect', { method: 'POST' });
+    const input = document.getElementById('tgChatId');
+    const chatId = input ? input.value.trim() : '';
+    const res = await fetch('/api/telegram/connect', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ chatId })
+    });
     const d = await res.json();
-    if (!res.ok) throw new Error(d.error || 'Connect হয়নি');
+    if (!res.ok) {
+      if (d.needId && input) input.focus();
+      throw new Error(d.error || 'Connect হয়নি');
+    }
     showToast(`যুক্ত হয়েছে: ${d.name}`);
     loadTgStatus();
   } catch (e) { showToast(e.message, 'error'); }
