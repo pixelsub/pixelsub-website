@@ -6,7 +6,7 @@
   <title>Admin Panel — PixelSub</title>
   <link rel="icon" type="image/png" href="favicon.png?v=3">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-  <link rel="stylesheet" href="admin.css?v=20261202f">
+  <link rel="stylesheet" href="admin.css?v=20261203a">
 </head>
 <body>
 
@@ -584,6 +584,22 @@
         <!-- SETTINGS PAGE -->
         <div class="page" id="page-settings">
           <div class="card" style="margin-bottom:24px;">
+            <div class="card-header"><h3>📨 Telegram Order Alert</h3></div>
+            <div class="card-body">
+              <p style="margin:0 0 10px;line-height:1.7;">প্রতিটা order paid হলেই পুরো বিবরণ (customer, WhatsApp, product, Manual/Auto) আপনার Telegram-এ যাবে। Bot ডেলিভারি ব্যর্থ হলেও জানাবে।</p>
+              <div id="tgStatus" style="margin-bottom:12px;font-size:0.9rem;">লোড হচ্ছে…</div>
+              <ol id="tgSteps" style="margin:0 0 12px;padding-left:20px;line-height:1.8;font-size:0.88rem;color:#555;display:none;">
+                <li>Telegram-এ <strong>@BotFather</strong> → <code>/newbot</code> দিয়ে bot বানান, token কপি করুন।</li>
+                <li>Railway → আপনার সার্ভিস → <strong>Variables</strong>-এ <code>TELEGRAM_NOTIFY_TOKEN</code> নামে token বসিয়ে redeploy করুন।</li>
+                <li>Telegram-এ নিজের bot-কে <code>/start</code> পাঠান, তারপর নিচের <strong>Connect</strong> চাপুন।</li>
+              </ol>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button type="button" class="btn btn-primary btn-sm" onclick="tgConnect()"><i class="fab fa-telegram-plane"></i> Connect</button>
+                <button type="button" class="btn btn-outline btn-sm" onclick="tgTest()"><i class="fas fa-paper-plane"></i> Test মেসেজ পাঠান</button>
+              </div>
+            </div>
+          </div>
+          <div class="card" style="margin-bottom:24px;">
             <div class="card-header"><h3>📒 Accounting Sync</h3></div>
             <div class="card-body">
               <p style="margin:0 0 10px;line-height:1.7;">PC-র <strong>PixelSub Accounts</strong> app-এর সেটিংসে এই key একবার বসালে ওয়েবসাইটের প্রতিটা paid order নিজে থেকে "বিক্রি"-তে যোগ হবে।</p>
@@ -721,6 +737,6 @@
     </div>
   </div>
 
-  <script src="admin.js?v=20261202f"></script>
+  <script src="admin.js?v=20261203a"></script>
 </body>
 </html>

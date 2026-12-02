@@ -118,7 +118,7 @@ function navigateTo(page, { resetForm = true } = {}) {
   if (page === 'dashboard') loadDashboard();
   if (page === 'products') loadProducts();
   if (page === 'orders') loadOrders();
-  if (page === 'settings') { loadSettings(); loadIntegration(); loadAccSyncKey(); }
+  if (page === 'settings') { loadSettings(); loadIntegration(); loadAccSyncKey(); loadTgStatus(); }
   if (page === 'banners') loadBanners();
   if (page === 'reviews') loadReviewScreenshots();
   if (page === 'add-product' && resetForm) resetProductForm();
@@ -1092,6 +1092,49 @@ function initSettingsForm() {
       showToast('Failed to save', 'error');
     }
   });
+}
+
+// ===== Telegram order alerts =====
+async function loadTgStatus() {
+  const el = document.getElementById('tgStatus');
+  const steps = document.getElementById('tgSteps');
+  try {
+    const res = await fetch('/api/telegram/status');
+    if (!res.ok) throw new Error();
+    const s = await res.json();
+    if (!s.token) {
+      el.innerHTML = '⚪ এখনো চালু হয়নি — নিচের ধাপগুলো করুন।';
+      steps.style.display = '';
+    } else if (s.tokenError) {
+      el.innerHTML = `🔴 Token কাজ করছে না: ${esc(s.tokenError)}`;
+      steps.style.display = '';
+    } else if (!s.chatId) {
+      el.innerHTML = `🟡 Bot <strong>@${esc(s.botName)}</strong> পাওয়া গেছে। Telegram-এ bot-কে <code>/start</code> পাঠিয়ে <strong>Connect</strong> চাপুন।`;
+      steps.style.display = 'none';
+    } else {
+      el.innerHTML = `🟢 চালু আছে — <strong>@${esc(s.botName)}</strong> থেকে আপনার Telegram-এ alert যাবে।`;
+      steps.style.display = 'none';
+    }
+  } catch (e) {
+    el.textContent = 'অবস্থা লোড হয়নি';
+  }
+}
+async function tgConnect() {
+  try {
+    const res = await fetch('/api/telegram/connect', { method: 'POST' });
+    const d = await res.json();
+    if (!res.ok) throw new Error(d.error || 'Connect হয়নি');
+    showToast(`যুক্ত হয়েছে: ${d.name}`);
+    loadTgStatus();
+  } catch (e) { showToast(e.message, 'error'); }
+}
+async function tgTest() {
+  try {
+    const res = await fetch('/api/telegram/test', { method: 'POST' });
+    const d = await res.json();
+    if (!res.ok) throw new Error(d.error || 'পাঠানো যায়নি');
+    showToast('Test মেসেজ পাঠানো হয়েছে — Telegram দেখুন');
+  } catch (e) { showToast(e.message, 'error'); }
 }
 
 // ===== Accounting sync key =====

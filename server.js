@@ -1576,6 +1576,7 @@ async function settleOrderPayment(orderId, req) {
 
   if (claimed.rows.length > 0) {
     const paid = claimed.rows[0];
+    notifyPaidOrder(paid);
     sendMetaPurchaseEvent({
       orderId, total: paid.total, email: paid.customer_email, phone: paid.customer_phone,
       name: paid.customer_name,
@@ -1632,6 +1633,7 @@ async function fulfillOrder(orderId) {
         } catch (e) {
           console.error(`Bot delivery failed for order ${orderId} item ${i}:`, e.message);
           delivery[i] = { ...delivery[i], status: 'failed', error: e.message.slice(0, 500) };
+          tgNotify(`⚠️ <b>Bot delivery ব্যর্থ</b> — Order #${orderId}\n📦 ${tgEsc(it.name)}${it.plan ? ` — ${tgEsc(it.plan)}` : ''}\n📱 <code>${tgEsc(order.customer_phone || '')}</code>\n❗ ${tgEsc(e.message.slice(0, 300))}\n\nAdmin → Orders থেকে Retry বা হাতে ডেলিভারি দিন।`);
         }
         await pool.query('UPDATE orders SET delivery = $1 WHERE id = $2', [JSON.stringify(delivery), orderId]);
       }
@@ -1805,6 +1807,122 @@ app.get('/api/stats/sales', requireAuth, async (req, res) => {
     }
     res.json({ totals, products: [...byProduct.values()].sort((a, b) => b.revenue - a.revenue) });
   } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+// ===== Telegram order alerts (owner's personal bot) =====
+// TELEGRAM_NOTIFY_TOKEN (from @BotFather) is set in Railway -> Variables. The
+// chat to send to is found from the admin panel ("Connect") and kept in the
+// settings table as botNotifyChatId (bot* keys are never public).
+const TG_TOKEN = String(process.env.TELEGRAM_NOTIFY_TOKEN || '').trim();
+const tgEsc = s => String(s ?? '').replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+
+async function tgCall(method, body) {
+  if (!TG_TOKEN) throw new Error('TELEGRAM_NOTIFY_TOKEN is not set');
+  const r = await fetch(`https://api.telegram.org/bot${TG_TOKEN}/${method}`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body || {}), signal: AbortSignal.timeout(15000)
+  });
+  const data = await r.json().catch(() => ({}));
+  if (!data.ok) throw new Error(data.description || `Telegram error ${r.status}`);
+  return data.result;
+}
+
+async function tgChatId() {
+  if (!HAS_DB) return '';
+  const r = await pool.query("SELECT value FROM settings WHERE key = 'botNotifyChatId'");
+  return r.rows[0] ? String(r.rows[0].value || '') : '';
+}
+
+// Never throws: a Telegram problem must not break checkout or delivery.
+async function tgNotify(html) {
+  try {
+    if (!TG_TOKEN) return false;
+    const chatId = await tgChatId();
+    if (!chatId) return false;
+    await tgCall('sendMessage', { chat_id: chatId, text: html, parse_mode: 'HTML', disable_web_page_preview: true });
+    return true;
+  } catch (e) {
+    console.error('Telegram notify failed:', e.message);
+    return false;
+  }
+}
+
+function waLink(phone) {
+  let p = String(phone || '').replace(/[^0-9]/g, '');
+  if (/^01\d{9}$/.test(p)) p = '88' + p;
+  return p ? `https://wa.me/${p}` : '';
+}
+
+function orderAlertText(o) {
+  const items = asArray(o.items);
+  const manual = items.filter(it => it.deliveryType !== 'personal');
+  const head = manual.length ? '✋ <b>নতুন order — Manual delivery লাগবে</b>' : '🛒 <b>নতুন order (Auto delivery)</b>';
+  const lines = items.map(it => {
+    const kind = it.deliveryType === 'personal' ? '🤖 Auto' : '✋ Manual';
+    const dev = it.device ? ` · ${tgEsc(DEVICES[it.device]?.label || it.device)}` : '';
+    return `• ${tgEsc(it.name)}${it.plan ? ` — ${tgEsc(it.plan)}` : ''} ×${Number(it.qty) || 1}${dev}\n   ৳${Math.round(Number(it.lineTotal) || 0)} · ${kind}`;
+  });
+  const wa = waLink(o.customer_phone);
+  const when = new Date(o.paid_at || o.created_at || Date.now()).toLocaleString('en-GB', { timeZone: 'Asia/Dhaka', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+  return [
+    head,
+    '',
+    `🧾 Order <b>#${o.id}</b> · ${tgEsc(when)}`,
+    `👤 ${tgEsc(o.customer_name || 'Guest')}`,
+    o.customer_phone ? `📱 WhatsApp: <code>${tgEsc(o.customer_phone)}</code>${wa ? ` — <a href="${wa}">chat খুলুন</a>` : ''}` : '📱 নম্বর নেই',
+    o.customer_email ? `✉️ ${tgEsc(o.customer_email)}` : null,
+    '',
+    '📦 <b>Items</b>',
+    ...lines,
+    '',
+    `💰 মোট: <b>৳${Math.round(Number(o.total) || 0)}</b> · Paid (${tgEsc(String(o.payment_method || 'eps').toUpperCase())})`,
+    (o.eps_txn_id || o.merchant_txn_id) ? `🔖 Ref: <code>${tgEsc(o.eps_txn_id || o.merchant_txn_id)}</code>` : null,
+    o.note ? `📝 নোট: ${tgEsc(o.note)}` : null,
+    '',
+    `🔗 <a href="${SITE_URL}/admin">Admin panel</a>`
+  ].filter(l => l !== null).join('\n');
+}
+
+// Called from payment settlement, so it must never throw.
+function notifyPaidOrder(order) {
+  if (!TG_TOKEN || !order) return;
+  try { tgNotify(orderAlertText(order)); } catch (e) { console.error('Order alert build failed:', e.message); }
+}
+
+app.get('/api/telegram/status', requireAuth, async (req, res) => {
+  try {
+    const chatId = await tgChatId();
+    let botName = '';
+    if (TG_TOKEN) { try { botName = (await tgCall('getMe')).username || ''; } catch (e) { return res.json({ token: true, tokenError: e.message, chatId }); } }
+    res.json({ token: !!TG_TOKEN, botName, chatId });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+// Picks the chat that most recently messaged the bot (the owner sends /start first).
+app.post('/api/telegram/connect', requireAuth, async (req, res) => {
+  try {
+    const updates = await tgCall('getUpdates', { limit: 50 });
+    const msg = [...updates].reverse().map(u => u.message || u.edited_message).find(m => m && m.chat && m.chat.type === 'private');
+    if (!msg) return res.status(404).json({ error: 'Bot কোনো মেসেজ পায়নি। Telegram-এ আপনার bot-কে /start লিখে পাঠিয়ে আবার চাপুন।' });
+    await pool.query(
+      "INSERT INTO settings (key, value) VALUES ('botNotifyChatId', $1) ON CONFLICT (key) DO UPDATE SET value = $1",
+      [String(msg.chat.id)]
+    );
+    const who = [msg.chat.first_name, msg.chat.last_name].filter(Boolean).join(' ') || msg.chat.username || String(msg.chat.id);
+    await tgNotify(`✅ <b>PixelSub</b> যুক্ত হয়েছে। এখন থেকে নতুন order-এর খবর এখানে আসবে।`);
+    res.json({ chatId: String(msg.chat.id), name: who });
+  } catch (e) { res.status(400).json({ error: e.message }); }
+});
+
+app.post('/api/telegram/test', requireAuth, async (req, res) => {
+  const sample = {
+    id: 0, customer_name: 'Test Customer', customer_phone: '01700000000', customer_email: '',
+    payment_method: 'eps', total: 200, paid_at: new Date(), eps_txn_id: 'TEST123',
+    items: [{ name: 'CapCut Pro', plan: '1 Month — Shared', qty: 1, lineTotal: 200, deliveryType: 'shared' }]
+  };
+  const ok = await tgNotify('🧪 <i>এটা একটা টেস্ট মেসেজ</i>\n\n' + orderAlertText(sample));
+  if (!ok) return res.status(400).json({ error: TG_TOKEN ? 'পাঠানো যায়নি — আগে Connect করুন' : 'TELEGRAM_NOTIFY_TOKEN সেট করা নেই' });
+  res.json({ success: true });
 });
 
 // ===== Accounting sync =====
