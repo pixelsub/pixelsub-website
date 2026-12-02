@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800;900&family=Poppins:wght@400;500;600;700;800&display=swap">
   <link rel="stylesheet" href="style.css?v=20261202b">
-  <link rel="stylesheet" href="theme.css?v=20261202d">
+  <link rel="stylesheet" href="theme.css?v=20261203a">
 
   <!-- Meta Pixel Code -->
   <script>
@@ -283,7 +283,7 @@
   <!-- Scroll to Top -->
   <button class="scroll-top" id="scrollTop" aria-label="উপরে যান"><i class="fas fa-chevron-up"></i></button>
 
-  <script src="script.js?v=20261202b"></script>
+  <script src="script.js?v=20261203b"></script>
   <script>
     // ===== Product Detail Page =====
     // Plans carry their own prices, so this page never calculates one — it
@@ -383,11 +383,14 @@
       }
 
       const stock = document.getElementById('pdStock');
-      const sold = p.inStock === false;
+      const left = typeof p.supplierStock === 'number' ? p.supplierStock : null;
+      const sold = p.inStock === false || left === 0;
       stock.className = `pd-stock ${sold ? 'is-out' : 'is-in'}`;
       stock.innerHTML = sold
         ? '<i class="fas fa-circle-xmark"></i> স্টক নেই — এখন পাওয়া যাচ্ছে না'
-        : '<i class="fas fa-circle-check"></i> স্টকে আছে — দ্রুত ডেলিভারির জন্য প্রস্তুত';
+        : left !== null
+          ? `<i class="fas fa-circle-check"></i> In stock — <strong>${left}</strong> left`
+          : '<i class="fas fa-circle-check"></i> স্টকে আছে — দ্রুত ডেলিভারির জন্য প্রস্তুত';
 
       if (sold) document.getElementById('pdOrderBox').classList.add('is-sold-out');
     }

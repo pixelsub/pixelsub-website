@@ -424,7 +424,9 @@ function createProductCard(product) {
         <span class="pc-cat">${escapeAttr(catName)}</span>
         <h3>${escapeAttr(product.name)}</h3>
         <p class="pc-desc">${escapeAttr(cardDescription(product.description))}</p>
-        <div class="pc-meta"><span></span>${sold ? '<span class="pc-out">Out of stock</span>' : ''}</div>
+        <div class="pc-meta"><span></span>${sold ? '<span class="pc-out">Out of stock</span>'
+          : typeof product.supplierStock === 'number' ? `<span class="pc-left">Stock: ${product.supplierStock}</span>`
+          : '<span class="pc-left">In stock</span>'}</div>
         <div class="pc-price">
           <strong>৳${product.price.toLocaleString('bn-BD')}</strong>
           ${hasDeal ? `<s>৳${product.originalPrice.toLocaleString('bn-BD')}</s>` : ''}
