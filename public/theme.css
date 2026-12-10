@@ -674,6 +674,11 @@ h1, h2, h3, h4, .logo span, .hero-text-overlay h1 {
 .os-tutorial span { margin-left: auto; font-size: .78rem; font-weight: 500; color: var(--text-muted); }
 .os-tutorial:hover { background: #ffe5e5; border-color: #ffb3b3; }
 @media (max-width: 480px) { .os-tutorial span { display: none; } }
+.os-tutorial-video { margin-top: 10px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg-secondary); overflow: hidden; }
+.os-tutorial-head { padding: 8px 12px; font-size: .8rem; font-weight: 700; color: var(--ink); border-bottom: 1px solid var(--line); }
+.os-tutorial-head i { color: var(--primary); margin-right: 4px; }
+.os-tutorial-video video { display: block; width: 100%; max-width: 320px; max-height: 70vh; margin: 10px auto; border-radius: 10px; background: #000; }
+@media print { .os-tutorial-video { display: none; } }
 .os-actions { display: flex; gap: 10px; justify-content: center; margin-top: 22px; flex-wrap: wrap; }
 .os-btn { display: inline-flex; align-items: center; gap: 8px; padding: 12px 20px; border-radius: 12px; background: var(--primary); color: #fff; font-weight: 700; text-decoration: none; box-shadow: 0 6px 16px rgba(37, 99, 235, .25); }
 .os-btn:hover { background: var(--primary-dark); }

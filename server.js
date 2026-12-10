@@ -918,11 +918,11 @@ const cleanColor = (v) => {
   return /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(s) ? s.toLowerCase() : '';
 };
 
-// Only plain http(s) links are kept, so a stored value can never become a
-// javascript: URL on the customer's page.
+// Only plain http(s) links or paths on this site (e.g. /tutorials/x.mp4) are
+// kept, so a stored value can never become a javascript: URL on the page.
 const cleanUrl = v => {
   const s = String(v || '').trim().slice(0, 500);
-  return /^https?:\/\/[^\s"'<>]+$/i.test(s) ? s : '';
+  return /^(https?:\/\/|\/(?![\/\\]))[^\s"'<>]*$/i.test(s) ? s : '';
 };
 
 function mapProduct(row, req) {
