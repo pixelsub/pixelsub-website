@@ -669,6 +669,11 @@ h1, h2, h3, h4, .logo span, .hero-text-overlay h1 {
 .os-copy { border: 1px solid var(--line); background: #fff; border-radius: 8px; padding: 4px 10px; font: inherit; font-size: .75rem; font-weight: 600; cursor: pointer; color: var(--ink); }
 .os-copy:hover { border-color: var(--primary); color: var(--primary); }
 .os-delivery pre { margin: 0; padding: 12px; white-space: pre-wrap; word-break: break-word; font: .85rem/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: var(--ink); }
+.os-tutorial { margin-top: 10px; display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 12px; background: #fff1f1; border: 1px solid #ffd0d0; color: #c4161c; font-weight: 700; text-decoration: none; }
+.os-tutorial .fa-youtube { font-size: 1.35rem; color: #ff0000; }
+.os-tutorial span { margin-left: auto; font-size: .78rem; font-weight: 500; color: var(--text-muted); }
+.os-tutorial:hover { background: #ffe5e5; border-color: #ffb3b3; }
+@media (max-width: 480px) { .os-tutorial span { display: none; } }
 .os-actions { display: flex; gap: 10px; justify-content: center; margin-top: 22px; flex-wrap: wrap; }
 .os-btn { display: inline-flex; align-items: center; gap: 8px; padding: 12px 20px; border-radius: 12px; background: var(--primary); color: #fff; font-weight: 700; text-decoration: none; box-shadow: 0 6px 16px rgba(37, 99, 235, .25); }
 .os-btn:hover { background: var(--primary-dark); }
@@ -702,6 +707,8 @@ button.os-btn { border: 0; font: inherit; font-weight: 700; cursor: pointer; }
 .inv-table .inv-num { text-align: right; white-space: nowrap; }
 .inv-n { color: var(--text-muted); width: 28px; }
 .inv-sub { display: block; font-size: .8rem; color: var(--text-muted); margin-top: 2px; }
+.inv-tutorial { display: inline-flex; align-items: center; gap: 5px; margin-top: 4px; font-size: .78rem; font-weight: 600; color: #c4161c; text-decoration: none; }
+.inv-tutorial .fa-youtube { color: #ff0000; }
 .inv-totals { margin: 14px 0 0 auto; max-width: 280px; display: grid; gap: 6px; }
 .inv-totals > div { display: flex; justify-content: space-between; font-size: .92rem; color: var(--text-muted); }
 .inv-grand { padding-top: 8px; border-top: 2px solid var(--ink); font-weight: 800; font-size: 1.05rem !important; color: var(--ink) !important; }

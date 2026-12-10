@@ -623,6 +623,7 @@ function initProductForm() {
       inStock: document.getElementById('pInStock').checked,
       botProductKey: document.getElementById('pBotKey').value.trim(),
       deviceSelect: document.getElementById('pDeviceSelect').checked,
+      tutorialUrl: document.getElementById('pTutorialUrl').value.trim(),
       imageBg: document.getElementById('pImageBgOn').checked ? document.getElementById('pImageBg').value : ''
     };
 
@@ -718,6 +719,7 @@ async function editProduct(id) {
   document.getElementById('pInStock').checked = product.inStock !== false;
   document.getElementById('pBotKey').value = product.botProductKey || '';
   document.getElementById('pDeviceSelect').checked = product.deviceSelect === true;
+  document.getElementById('pTutorialUrl').value = product.tutorialUrl || '';
   setImageBg(product.imageBg);
   // After the supplier ID is filled, so the lock reads this product.
   setStockControl(product);
