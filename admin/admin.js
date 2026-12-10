@@ -269,6 +269,16 @@ function addPlanRow(plan = {}) {
       <option value="manual"${plan.delivery === 'manual' ? ' selected' : ''}>✋ Manual</option>
     </select>
     <button type="button" class="repeat-remove" title="Remove"><i class="fas fa-trash"></i></button>
+    <div class="plan-extra">
+      <label><span>Bot product key</span>
+        <input type="text" class="plan-botkey" placeholder="খালি = প্রোডাক্টের key" value="${esc(plan.botProductKey)}"
+               title="এই প্ল্যান বটের অন্য প্রোডাক্ট হলে তার ID দিন (যেমন CapCut-এর আলাদা প্ল্যান)। খালি রাখলে উপরের প্রোডাক্টের Bot product key ব্যবহার হবে।">
+        ${'supplierStock' in plan ? `<small>${plan.supplierStock === null ? 'স্টক: Unlimited' : `স্টক: ${plan.supplierStock}টি`}</small>` : ''}
+      </label>
+      <label><span>Plan description</span>
+        <textarea class="plan-description" placeholder="এই প্ল্যান সিলেক্ট করলে প্রোডাক্ট পেজে এই বিবরণ দেখাবে। খালি রাখলে প্রোডাক্টের বিবরণ দেখাবে।">${esc(plan.description)}</textarea>
+      </label>
+    </div>
   `;
   row.querySelector('.repeat-remove').addEventListener('click', () => {
     row.remove();
@@ -503,7 +513,9 @@ function collectPlans() {
     price: row.querySelector('.plan-price').value,
     originalPrice: null,
     cost: row.querySelector('.plan-cost').value || null,
-    delivery: row.querySelector('.plan-delivery').value
+    delivery: row.querySelector('.plan-delivery').value,
+    botProductKey: row.querySelector('.plan-botkey').value.trim(),
+    description: row.querySelector('.plan-description').value.trim()
   })).filter(p => p.validity);
 }
 
@@ -794,7 +806,12 @@ let supplierProducts = [];
 // The store product linked to a supplier ID, preferring one that is shown.
 function linkedStoreProduct(supplierId) {
   const all = allProducts.filter(p => String(p.botProductKey || '').trim() === String(supplierId));
-  return all.find(p => p.active !== false) || all[0];
+  return all.find(p => p.active !== false) || all[0] || planLinkedProduct(supplierId);
+}
+
+// A product that sells this supplier ID as one of its plans (not its own key).
+function planLinkedProduct(supplierId) {
+  return allProducts.find(p => (p.planBotKeys || []).includes(String(supplierId)));
 }
 
 function isConnected(supplierId) {
@@ -893,11 +910,13 @@ function renderSupplierProducts() {
     const linked = linkedStoreProduct(p.id);
     const on = isConnected(p.id);
     const id = esc(p.id);
+    // Sold as a plan of another product: managed from that product's Plans.
+    const viaPlan = !allProducts.some(x => String(x.botProductKey || '').trim() === String(p.id)) && planLinkedProduct(p.id);
     return `
       <tr class="${on ? 'sup-row-on' : ''}">
         <td>
-          <label class="sup-tick" title="${on ? 'Untick to remove from store' : 'Tick to add to store'}">
-            <input type="checkbox" ${on ? 'checked' : ''} onchange="toggleSupplierProduct('${id}', this)"
+          <label class="sup-tick" title="${viaPlan ? 'একটা প্রোডাক্টের Plan-এ লিংক করা — ওই প্রোডাক্টের Plans থেকে বদলান' : on ? 'Untick to remove from store' : 'Tick to add to store'}">
+            <input type="checkbox" ${on ? 'checked' : ''} ${viaPlan ? 'disabled' : ''} onchange="toggleSupplierProduct('${id}', this)"
                    aria-label="${on ? 'Remove' : 'Add'} ${esc(p.name)} ${on ? 'from' : 'to'} store">
           </label>
         </td>
@@ -905,7 +924,9 @@ function renderSupplierProducts() {
         <td><strong>${esc(p.name)}</strong></td>
         <td>৳${Number(p.price).toLocaleString()}</td>
         <td>${supplierStockLabel(p)}</td>
-        <td>${linked
+        <td>${viaPlan
+          ? `<span class="sup-linked"><i class="fas fa-layer-group"></i> ${esc(viaPlan.name)}<small>Plan হিসেবে</small></span>`
+          : linked
           ? (on
               ? `<span class="sup-linked"><i class="fas fa-check-circle"></i> ${esc(linked.name)}<small>৳${Number(linked.price).toLocaleString()}</small></span>`
               : `<span class="sup-off"><i class="fas fa-eye-slash"></i> Hidden<small>${esc(linked.name)}</small></span>`)

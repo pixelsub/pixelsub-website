@@ -254,6 +254,13 @@ async function initDB() {
       ALTER TABLE products ADD COLUMN IF NOT EXISTS image_bg VARCHAR(20) DEFAULT '';
       -- Tutorial video (e.g. YouTube) shown to the customer once the item is delivered.
       ALTER TABLE products ADD COLUMN IF NOT EXISTS tutorial_url TEXT DEFAULT '';
+      -- One store product can sell several supplier products, one per plan
+      -- (e.g. CapCut plans that the bot lists as separate products). Empty key =
+      -- use the product's own key. Empty description = use the product's.
+      ALTER TABLE product_plans ADD COLUMN IF NOT EXISTS bot_product_key VARCHAR(255) DEFAULT '';
+      ALTER TABLE product_plans ADD COLUMN IF NOT EXISTS description TEXT DEFAULT '';
+      -- Bot stock for a plan with its own key: NULL = not linked, -1 = unlimited.
+      ALTER TABLE product_plans ADD COLUMN IF NOT EXISTS supplier_stock INTEGER;
 
       -- Online payment (EPS) and delivery tracking. Old manual-payment columns
       -- (transaction_id, sender_number) stay so historic orders keep their data.
@@ -964,7 +971,14 @@ function mapPlan(row, withCost = false) {
     price: parseFloat(row.price),
     originalPrice: row.original_price ? parseFloat(row.original_price) : null,
     sortOrder: row.sort_order,
-    delivery: planDelivery(row) // auto (bot) | manual (admin)
+    delivery: planDelivery(row), // auto (bot) | manual (admin)
+    // Shown on the product page while this plan is selected.
+    description: row.description || '',
+    // Plans with their own supplier key carry their own stock.
+    ...(row.supplier_stock === null || row.supplier_stock === undefined
+      ? {}
+      : { supplierStock: row.supplier_stock < 0 ? null : row.supplier_stock, inStock: row.supplier_stock !== 0 }),
+    ...(withCost === true ? { botProductKey: row.bot_product_key || '' } : {})
   };
 }
 
@@ -979,7 +993,17 @@ app.get('/api/products', async (req, res) => {
     const result = await pool.query(
       `SELECT * FROM products ${isAdmin ? '' : 'WHERE active IS NOT FALSE'} ORDER BY show_first DESC, in_stock DESC, id ASC`
     );
-    res.json(result.rows.map(r => mapProduct(r, req)));
+    if (!isAdmin) return res.json(result.rows.map(r => mapProduct(r, req)));
+    // Admin: also which supplier IDs each product sells through its plans.
+    const planKeys = new Map();
+    (await pool.query("SELECT product_id, bot_product_key FROM product_plans WHERE active = true AND bot_product_key <> ''")).rows
+      .forEach(r => {
+        const key = String(r.bot_product_key || '').trim();
+        if (!/^\d+$/.test(key)) return;
+        if (!planKeys.has(r.product_id)) planKeys.set(r.product_id, []);
+        planKeys.get(r.product_id).push(key);
+      });
+    res.json(result.rows.map(r => ({ ...mapProduct(r, req), planBotKeys: planKeys.get(r.id) || [] })));
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
@@ -1025,7 +1049,10 @@ app.get('/api/products/:id', async (req, res) => {
 // no longer linked gets its stock back under admin control.
 async function applySupplierStock(row) {
   if (!row) return row;
-  if (isSupplierLinked(row)) {
+  const planLinked = (await pool.query(
+    "SELECT bot_product_key FROM product_plans WHERE product_id = $1 AND bot_product_key <> ''", [row.id]
+  )).rows.some(r => /^\d+$/.test(String(r.bot_product_key || '').trim()));
+  if (isSupplierLinked(row) || planLinked) {
     try { await syncSupplierStock(30000); } catch (e) { console.error('Supplier stock sync failed:', e.message); }
   } else if (row.supplier_stock !== null && row.supplier_stock !== undefined) {
     await pool.query('UPDATE products SET supplier_stock = NULL WHERE id = $1', [row.id]);
@@ -1097,7 +1124,7 @@ app.put('/api/products/:id/plans', requireAuth, async (req, res) => {
     for (let i = 0; i < plans.length; i++) {
       const p = plans[i];
       await client.query(
-        'INSERT INTO product_plans (product_id, validity, package_type, sublabel, price, original_price, sort_order, delivery_mode, cost) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)',
+        'INSERT INTO product_plans (product_id, validity, package_type, sublabel, price, original_price, sort_order, delivery_mode, cost, bot_product_key, description) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)',
         [
           productId,
           String(p.validity).trim().slice(0, 100),
@@ -1107,11 +1134,16 @@ app.put('/api/products/:id/plans', requireAuth, async (req, res) => {
           p.originalPrice ? Number(p.originalPrice) : null,
           i,
           PLAN_DELIVERY.includes(p.delivery) ? p.delivery : 'auto',
-          p.cost !== null && p.cost !== undefined && p.cost !== '' && Number(p.cost) >= 0 ? Number(p.cost) : null
+          p.cost !== null && p.cost !== undefined && p.cost !== '' && Number(p.cost) >= 0 ? Number(p.cost) : null,
+          String(p.botProductKey || '').trim().slice(0, 255),
+          String(p.description || '').trim().slice(0, 5000)
         ]
       );
     }
     await client.query('COMMIT');
+
+    // Plans were re-created, so their bot stock is blank: fill it in now.
+    try { await syncSupplierStock(30000); } catch (e) { console.error('Supplier stock sync failed:', e.message); }
 
     const saved = await client.query(
       'SELECT * FROM product_plans WHERE product_id = $1 ORDER BY sort_order ASC, id ASC',
@@ -1426,6 +1458,9 @@ app.post('/api/orders', orderLimiter, async (req, res) => {
         if (plan.product_id !== productId) {
           return res.status(400).json({ error: 'Plan does not belong to that product.' });
         }
+        if (plan.supplier_stock === 0) {
+          return res.status(409).json({ error: `${product.name} (${[plan.validity, plan.package_type].filter(Boolean).join(' — ')}) এর স্টক শেষ হয়ে গেছে।` });
+        }
         unitPrice = parseFloat(plan.price);
         if (plan.cost !== null && plan.cost !== undefined) unitCost = parseFloat(plan.cost);
         planLabel = [plan.validity, plan.package_type].filter(Boolean).join(' — ') || null;
@@ -1462,7 +1497,8 @@ app.post('/api/orders', orderLimiter, async (req, res) => {
         // Snapshot at order time so later edits to the product cannot change how
         // an already-paid order gets delivered.
         deliveryType,
-        botProductKey: product.bot_product_key || '',
+        // The plan's own supplier product wins over the product's.
+        botProductKey: String((Number.isInteger(planId) && planMap.get(planId).bot_product_key) || product.bot_product_key || '').trim(),
         device
       });
     }
@@ -1478,7 +1514,7 @@ app.post('/api/orders', orderLimiter, async (req, res) => {
     for (const it of pricedItems) {
       const key = String(it.botProductKey || '').trim();
       if (it.deliveryType !== 'personal' || !/^\d+$/.test(key)) continue;
-      const cur = need.get(key) || { qty: 0, name: it.name };
+      const cur = need.get(key) || { qty: 0, name: it.plan ? `${it.name} (${it.plan})` : it.name };
       cur.qty += it.qty;
       need.set(key, cur);
     }
@@ -2182,6 +2218,18 @@ app.post('/api/supplier/products/:supplierId/connect', requireAuth, async (req, 
       return res.json({ connected: false, product: null });
     }
 
+    // Already sold as a plan of another product (e.g. one CapCut product with
+    // several supplier plans): don't create a duplicate product for it.
+    if (!linked.rows.length) {
+      const viaPlan = await pool.query(
+        'SELECT p.* FROM products p JOIN product_plans pl ON pl.product_id = p.id WHERE pl.bot_product_key = $1 ORDER BY p.id ASC LIMIT 1',
+        [supplierId]
+      );
+      if (viaPlan.rows.length) {
+        return res.json({ connected: true, created: false, product: mapProduct(viaPlan.rows[0], req) });
+      }
+    }
+
     if (linked.rows.length) {
       const updated = await pool.query('UPDATE products SET active = true WHERE id = $1 RETURNING *', [linked.rows[0].id]);
       return res.json({ connected: true, created: false, product: mapProduct(await applySupplierStock(updated.rows[0]), req) });
@@ -2239,8 +2287,51 @@ async function syncSupplierStock(maxAgeMs = 30000) {
   const rows = (await pool.query(
     'SELECT id, delivery_type, bot_product_key, in_stock, supplier_stock FROM products'
   )).rows;
+  const plans = (await pool.query(
+    'SELECT id, product_id, bot_product_key, supplier_stock FROM product_plans WHERE active = true'
+  )).rows;
+  // Stock the bot has for one supplier ID: null = unlimited, missing = 0.
+  const stockOf = key => (Object.prototype.hasOwnProperty.call(map, key) ? map[key] : 0);
+
+  // In a product where any plan has its own supplier key, every plan gets its
+  // own stock (from its key, else the product's key). Other plans are cleared.
+  const productKeyOf = new Map(rows.map(r => [r.id, String(r.bot_product_key || '').trim()]));
+  const plansByProduct = new Map();
+  for (const pl of plans) {
+    const key = String(pl.bot_product_key || '').trim();
+    if (!plansByProduct.has(pl.product_id)) plansByProduct.set(pl.product_id, []);
+    plansByProduct.get(pl.product_id).push({ id: pl.id, key: /^\d+$/.test(key) ? key : '', stored: pl.supplier_stock });
+  }
+  for (const [productId, list] of plansByProduct) {
+    const perPlan = list.some(p => p.key);
+    const productKey = productKeyOf.get(productId) || '';
+    for (const p of list) {
+      const key = p.key || (/^\d+$/.test(productKey) ? productKey : '');
+      const stored = perPlan && key ? (stockOf(key) === null ? -1 : stockOf(key)) : null;
+      if (p.stored !== stored) {
+        await pool.query('UPDATE product_plans SET supplier_stock = $1 WHERE id = $2', [stored, p.id]);
+      }
+    }
+  }
 
   for (const row of rows) {
+    const productKey = productKeyOf.get(row.id) || '';
+    const productPlans = plansByProduct.get(row.id) || [];
+    if (productPlans.some(p => p.key)) {
+      // Plan-level keys: the product is in stock while any plan is. A plan
+      // without its own key uses the product's key, or is always available.
+      let total = 0; let unlimited = false; let any = false;
+      for (const p of productPlans) {
+        const key = p.key || (/^\d+$/.test(productKey) ? productKey : '');
+        const qty = key ? stockOf(key) : null;
+        if (qty === null) { unlimited = true; any = true; } else { total += qty; if (qty > 0) any = true; }
+      }
+      const stored = unlimited ? -1 : total;
+      if (row.in_stock !== any || row.supplier_stock !== stored) {
+        await pool.query('UPDATE products SET in_stock = $1, supplier_stock = $2 WHERE id = $3', [any, stored, row.id]);
+      }
+      continue;
+    }
     if (!isSupplierLinked(row)) {
       // No longer linked (key removed or switched to Shared): hand stock back to the admin.
       if (row.supplier_stock !== null && row.supplier_stock !== undefined) {

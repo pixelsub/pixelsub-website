@@ -631,6 +631,17 @@ body {
 .plan-legend {
   grid-template-columns: 1fr 0.9fr 1.1fr 84px 84px 118px 38px;
 }
+/* Second line of a plan row: its own bot key and description. */
+.plan-extra {
+  grid-column: 1 / -1;
+  display: grid; grid-template-columns: 180px 1fr; gap: 8px;
+  padding-top: 8px; border-top: 1px dashed #e6e9f0;
+}
+.plan-extra label { display: flex; flex-direction: column; gap: 4px; margin: 0; }
+.plan-extra label > span { font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: #aaa; }
+.plan-extra small { font-size: 0.75rem; color: #1a8a4a; font-weight: 600; }
+.plan-extra textarea { min-height: 44px; }
+@media (max-width: 700px) { .plan-extra { grid-template-columns: 1fr; } }
 .plan-delivery {
   padding: 8px 6px; border: 1px solid #dde3ee; border-radius: 8px;
   font: inherit; font-size: 0.85rem; background: #fff; min-width: 0;

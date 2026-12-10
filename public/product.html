@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800;900&family=Poppins:wght@400;500;600;700;800&display=swap">
   <link rel="stylesheet" href="style.css?v=20261202b">
-  <link rel="stylesheet" href="theme.css?v=20261210b">
+  <link rel="stylesheet" href="theme.css?v=20261210c">
 
   <!-- Meta Pixel Code -->
   <script>
@@ -385,17 +385,40 @@
         el.textContent = taka(lowest);
       }
 
+      renderStock();
+    }
+
+    // A plan that carries its own bot stock (its own supplier product) is
+    // judged by that; otherwise the product's stock applies.
+    const planHasStock = plan => !!plan && 'supplierStock' in plan;
+    const planSoldOut = plan => planHasStock(plan) && (plan.inStock === false || plan.supplierStock === 0);
+
+    function renderStock() {
+      const p = pdProduct;
+      const plan = pdSelectedPlan;
+      const own = planHasStock(plan);
       const stock = document.getElementById('pdStock');
-      const left = typeof p.supplierStock === 'number' ? p.supplierStock : null;
-      const sold = p.inStock === false || left === 0;
+      const left = own
+        ? (typeof plan.supplierStock === 'number' ? plan.supplierStock : null)
+        : (typeof p.supplierStock === 'number' ? p.supplierStock : null);
+      const sold = p.inStock === false || (own ? planSoldOut(plan) : left === 0);
       stock.className = `pd-stock ${sold ? 'is-out' : 'is-in'}`;
       stock.innerHTML = sold
-        ? '<i class="fas fa-circle-xmark"></i> স্টক নেই — এখন পাওয়া যাচ্ছে না'
+        ? `<i class="fas fa-circle-xmark"></i> ${own ? 'এই প্ল্যানের ' : ''}স্টক নেই — এখন পাওয়া যাচ্ছে না`
         : left !== null
           ? `<i class="fas fa-circle-check"></i> In stock — <strong>${left}</strong> left`
           : '<i class="fas fa-circle-check"></i> স্টকে আছে — দ্রুত ডেলিভারির জন্য প্রস্তুত';
 
-      if (sold) document.getElementById('pdOrderBox').classList.add('is-sold-out');
+      document.getElementById('pdOrderBox').classList.toggle('is-sold-out', sold);
+      // Product-wide sell-out is handled in wireOrderButtons; here only a plan's own.
+      if (p.inStock !== false) {
+        const orderBtn = document.getElementById('pdCompleteOrder');
+        const cartBtn = document.getElementById('pdAddToCart');
+        if (!orderBtn.dataset.label) orderBtn.dataset.label = orderBtn.innerHTML;
+        orderBtn.disabled = sold;
+        cartBtn.disabled = sold;
+        orderBtn.innerHTML = sold ? '<i class="fas fa-circle-xmark"></i> Out of Stock' : orderBtn.dataset.label;
+      }
     }
 
     function renderPlans() {
@@ -418,13 +441,14 @@
           : 0;
 
         return `
-          <button type="button" class="pd-plan ${i === 0 ? 'selected' : ''}"
+          <button type="button" class="pd-plan ${i === 0 ? 'selected' : ''} ${planSoldOut(plan) ? 'is-sold-out' : ''}"
                   role="radio" aria-checked="${i === 0}" data-index="${i}">
             <span class="pd-plan-check"><i class="fas fa-circle-check"></i></span>
             <span class="pd-plan-text">
               <strong>${escHtml(plan.validity || plan.label)}</strong>
               ${plan.packageType ? `<span class="pd-plan-pkg">${escHtml(plan.packageType)}</span>` : ''}
               ${plan.sublabel ? `<small>${escHtml(plan.sublabel)}</small>` : ''}
+              ${planSoldOut(plan) ? '<small class="pd-plan-out">স্টক নেই</small>' : ''}
             </span>
             <span class="pd-plan-pricing">
               <strong>${taka(plan.price)}</strong>
@@ -441,7 +465,9 @@
         selectPlan(parseInt(btn.dataset.index, 10));
       });
 
-      selectPlan(0);
+      // Start on the first plan that can actually be bought.
+      const firstAvailable = pdPlans.findIndex(pl => !planSoldOut(pl));
+      selectPlan(firstAvailable >= 0 ? firstAvailable : 0);
     }
 
     function selectPlan(index) {
@@ -457,6 +483,8 @@
       document.getElementById('pdSelectedLabel').textContent = pdSelectedPlan.label;
       document.getElementById('pdTotal').textContent = taka(pdSelectedPlan.price);
       renderDevices();
+      renderStock();
+      renderDescription();
     }
 
     // ===== Device choice (products with "Ask which device", e.g. CapCut) =====
@@ -550,18 +578,22 @@
       } catch (e) { /* leave it hidden */ }
     }
 
-    function renderTabs() {
-      const reviews = pdProduct.reviews || [];
-      const faqs = pdProduct.faqs || [];
-
-      // Description: the product description, with blank lines becoming
-      // paragraphs and single newlines becoming line breaks.
-      const desc = (pdProduct.description || '').trim();
+    // Description: the selected plan's own text if it has one, else the
+    // product's. Blank lines become paragraphs, single newlines line breaks.
+    function renderDescription() {
+      const desc = ((pdSelectedPlan && pdSelectedPlan.description) || pdProduct.description || '').trim();
       document.getElementById('pdDescription').innerHTML = desc
         ? desc.split(/\n{2,}/).map(block =>
             `<p>${escHtml(block).replace(/\n/g, '<br>')}</p>`
           ).join('')
         : '<p class="pd-empty">এখনো কোনো বিবরণ যোগ করা হয়নি।</p>';
+    }
+
+    function renderTabs() {
+      const reviews = pdProduct.reviews || [];
+      const faqs = pdProduct.faqs || [];
+
+      renderDescription();
 
       // Reviews
       if (reviews.length) {

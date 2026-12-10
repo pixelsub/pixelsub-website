@@ -517,6 +517,8 @@ h1, h2, h3, h4, .logo span, .hero-text-overlay h1 {
 }
 .pd-plan { border: 1px solid var(--line); }
 .pd-plan.selected, .pd-plan:hover { border-color: var(--primary); }
+.pd-plan.is-sold-out { opacity: .6; }
+.pd-plan .pd-plan-out { color: #c4161c; font-weight: 700; }
 .pd-price-value { color: var(--ink); font-weight: 800; letter-spacing: -0.03em; }
 
 /* ---------- Checkout ---------- */
