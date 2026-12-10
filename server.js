@@ -2320,9 +2320,12 @@ async function syncSupplierStock(maxAgeMs = 30000) {
     if (productPlans.some(p => p.key)) {
       // Plan-level keys: the product is in stock while any plan is. A plan
       // without its own key uses the product's key, or is always available.
+      // Plans sharing one supplier key draw on the same stock: count it once.
       let total = 0; let unlimited = false; let any = false;
+      const counted = new Set();
       for (const p of productPlans) {
         const key = p.key || (/^\d+$/.test(productKey) ? productKey : '');
+        if (key) { if (counted.has(key)) continue; counted.add(key); }
         const qty = key ? stockOf(key) : null;
         if (qty === null) { unlimited = true; any = true; } else { total += qty; if (qty > 0) any = true; }
       }
