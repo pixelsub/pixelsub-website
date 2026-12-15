@@ -48,48 +48,124 @@ function priceFor(basePrice, plan, type) {
 }
 
 // ===== Meta Conversions API (Server-Side Tracking) =====
-const META_PIXEL_ID = '2169090577007704';
-const META_ACCESS_TOKEN = process.env.FACEBOOK_ACCESS_TOKEN || '';
+// Browser pixel (public/*.html) and this server send the same events with the
+// same event_id, so Meta counts each one once. The pixel ID must match the
+// fbq('init', ...) ID in the HTML pages.
+const META_PIXEL_ID = process.env.META_PIXEL_ID || '2943914935985346';
+const META_ACCESS_TOKEN = process.env.META_ACCESS_TOKEN || process.env.FACEBOOK_ACCESS_TOKEN || '';
 
-async function sendMetaPurchaseEvent({ orderId, total, email, phone, name, userAgent, ip }) {
+function readCookie(req, name) {
+  const raw = (req && req.headers && req.headers.cookie) || '';
+  const hit = raw.split(';').map(s => s.trim()).find(s => s.startsWith(name + '='));
+  return hit ? decodeURIComponent(hit.slice(name.length + 1)) : '';
+}
+
+// Browser details Meta uses to match a server event to a person. Captured when
+// the customer places the order, because the payment is often confirmed later
+// by a background job or an admin, whose request says nothing about the buyer.
+function metaClientContext(req) {
+  if (!req) return {};
+  let fbc = readCookie(req, '_fbc');
+  // Ad click without the cookie yet: build fbc from the fbclid on the page URL.
+  if (!fbc) {
+    try {
+      const ref = new URL(String(req.headers.referer || ''));
+      const fbclid = ref.searchParams.get('fbclid');
+      if (fbclid) fbc = `fb.1.${Date.now()}.${fbclid}`;
+    } catch { /* no referer */ }
+  }
+  return {
+    fbp: readCookie(req, '_fbp').slice(0, 200),
+    fbc: fbc.slice(0, 500),
+    ip: String(req.ip || '').slice(0, 100),
+    ua: String(req.headers['user-agent'] || '').slice(0, 500),
+    url: String(req.headers.referer || '').slice(0, 500)
+  };
+}
+
+const sha256 = val => val ? require('crypto').createHash('sha256').update(String(val).trim().toLowerCase()).digest('hex') : undefined;
+
+// Bangladeshi numbers in E.164 digits (8801XXXXXXXXX), as Meta expects.
+function normalizePhone(phone) {
+  let d = String(phone || '').replace(/\D/g, '');
+  if (d.startsWith('01') && d.length === 11) d = '88' + d;
+  return d;
+}
+
+async function sendMetaEvent({ eventName, eventId, ctx = {}, user = {}, customData = {} }) {
   if (!META_ACCESS_TOKEN) return;
   try {
-    const crypto = require('crypto');
-    const hashSHA256 = (val) => val ? crypto.createHash('sha256').update(val.trim().toLowerCase()).digest('hex') : undefined;
-
-    const eventData = {
+    const nameParts = String(user.name || '').trim().split(/\s+/).filter(Boolean);
+    const userData = {
+      em: user.email && !/^guest@/i.test(user.email) ? [sha256(user.email)] : undefined,
+      ph: user.phone ? [sha256(normalizePhone(user.phone))] : undefined,
+      fn: nameParts[0] ? [sha256(nameParts[0])] : undefined,
+      ln: nameParts.length > 1 ? [sha256(nameParts[nameParts.length - 1])] : undefined,
+      country: [sha256('bd')],
+      external_id: user.externalId ? [sha256(user.externalId)] : undefined,
+      client_ip_address: ctx.ip || undefined,
+      client_user_agent: ctx.ua || undefined,
+      fbp: ctx.fbp || undefined,
+      fbc: ctx.fbc || undefined
+    };
+    const body = {
       data: [{
-        event_name: 'Purchase',
+        event_name: eventName,
         event_time: Math.floor(Date.now() / 1000),
-        event_id: `order_${orderId}`,
+        event_id: eventId,
         action_source: 'website',
-        user_data: {
-          em: hashSHA256(email),
-          ph: phone ? hashSHA256(phone.replace(/[^0-9]/g, '')) : undefined,
-          fn: name ? hashSHA256(name.split(' ')[0]) : undefined,
-          client_ip_address: ip,
-          client_user_agent: userAgent,
-        },
-        custom_data: {
-          currency: 'BDT',
-          value: parseFloat(total),
-          order_id: String(orderId),
-        }
+        event_source_url: ctx.url || undefined,
+        user_data: userData,
+        custom_data: customData
       }],
       test_event_code: process.env.META_TEST_CODE || undefined
     };
-
-    const url = `https://graph.facebook.com/v19.0/${META_PIXEL_ID}/events?access_token=${META_ACCESS_TOKEN}`;
+    const url = `https://graph.facebook.com/v21.0/${META_PIXEL_ID}/events?access_token=${encodeURIComponent(META_ACCESS_TOKEN)}`;
     const response = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(eventData)
+      body: JSON.stringify(body)
     });
     const result = await response.json();
-    console.log('✅ Meta CAPI Purchase sent:', result);
+    if (!response.ok) console.error(`❌ Meta CAPI ${eventName} rejected:`, JSON.stringify(result.error || result));
+    else console.log(`✅ Meta CAPI ${eventName} sent (${eventId}):`, result.events_received);
   } catch (err) {
     console.error('❌ Meta CAPI error:', err.message);
   }
+}
+
+function metaOrderContents(items) {
+  return (Array.isArray(items) ? items : []).map(it => ({
+    id: String(it.productId || it.id || ''),
+    quantity: Number(it.qty || it.quantity) || 1,
+    item_price: Number(it.price) || undefined
+  }));
+}
+
+function sendMetaPurchaseEvent(order) {
+  let ctx = order.meta_ctx || {};
+  if (typeof ctx === 'string') { try { ctx = JSON.parse(ctx); } catch { ctx = {}; } }
+  let items = order.items;
+  if (typeof items === 'string') { try { items = JSON.parse(items); } catch { items = []; } }
+  const contents = metaOrderContents(items);
+  return sendMetaEvent({
+    eventName: 'Purchase',
+    eventId: `order_${order.id}`, // same eventID the order page sends with fbq('track', 'Purchase')
+    ctx,
+    user: {
+      email: order.customer_email, phone: order.customer_phone, name: order.customer_name,
+      externalId: order.customer_id ? `customer_${order.customer_id}` : ''
+    },
+    customData: {
+      currency: 'BDT',
+      value: parseFloat(order.total) || 0,
+      order_id: String(order.id),
+      content_type: 'product',
+      content_ids: contents.map(c => c.id).filter(Boolean),
+      contents,
+      num_items: contents.reduce((n, c) => n + c.quantity, 0)
+    }
+  });
 }
 
 // ===== Database Setup =====
@@ -270,6 +346,9 @@ async function initDB() {
       ALTER TABLE orders ADD COLUMN IF NOT EXISTS access_token VARCHAR(100);
       ALTER TABLE orders ADD COLUMN IF NOT EXISTS delivery JSONB DEFAULT '[]'::jsonb;
       ALTER TABLE orders ADD COLUMN IF NOT EXISTS paid_at TIMESTAMP;
+      -- Buyer's browser details (fbp/fbc cookies, IP, user agent) for the Meta
+      -- Conversions API Purchase event, captured when the order is placed.
+      ALTER TABLE orders ADD COLUMN IF NOT EXISTS meta_ctx JSONB DEFAULT '{}'::jsonb;
 
       -- Customer accounts (email/password or Google). password_hash is empty
       -- for Google-only accounts.
@@ -1545,13 +1624,14 @@ app.post('/api/orders', orderLimiter, async (req, res) => {
 
     const inserted = await pool.query(
       `INSERT INTO orders (customer_name, customer_email, customer_phone, note, payment_method,
-         items, total, status, payment_status, merchant_txn_id, access_token, delivery, customer_id)
-       VALUES ($1,$2,$3,$4,'eps',$5,$6,'pending','unpaid',$7,$8,$9,$10) RETURNING id`,
+         items, total, status, payment_status, merchant_txn_id, access_token, delivery, customer_id, meta_ctx)
+       VALUES ($1,$2,$3,$4,'eps',$5,$6,'pending','unpaid',$7,$8,$9,$10,$11) RETURNING id`,
       [
         name.slice(0, 255), email.slice(0, 255), phone.slice(0, 50),
         String(note || '').slice(0, 1000), JSON.stringify(pricedItems), total,
         merchantTxnId, accessToken, JSON.stringify(delivery),
-        account ? req.session.customerId : null // null = guest order
+        account ? req.session.customerId : null, // null = guest order
+        JSON.stringify(metaClientContext(req))
       ]
     );
     const orderId = inserted.rows[0].id;
@@ -1623,12 +1703,7 @@ async function settleOrderPayment(orderId, req) {
   if (claimed.rows.length > 0) {
     const paid = claimed.rows[0];
     notifyPaidOrder(paid);
-    sendMetaPurchaseEvent({
-      orderId, total: paid.total, email: paid.customer_email, phone: paid.customer_phone,
-      name: paid.customer_name,
-      userAgent: (req && req.headers['user-agent']) || '',
-      ip: (req && req.ip) || ''
-    });
+    sendMetaPurchaseEvent(paid); // not awaited; never blocks the payment flow
     // Not awaited: the bot can be slow and the customer's page polls for the result.
     fulfillOrder(orderId).catch(err => console.error(`Fulfil order ${orderId} failed:`, err.message));
     return paid;
