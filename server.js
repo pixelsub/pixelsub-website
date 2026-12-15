@@ -527,9 +527,11 @@ function productSlug(name) {
   return String(name || '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'product';
 }
 const productPath = p => `/${productSlug(p.name)}-${p.id}`;
-const absUrl = u => !u ? `${SITE_URL}/favicon.png` : /^https?:\/\//i.test(u) ? u : `${SITE_URL}/${String(u).replace(/^\/+/, '')}`;
+const absUrl = u => !u ? `${SITE_URL}/og-image.png` : /^https?:\/\//i.test(u) ? u : `${SITE_URL}/${String(u).replace(/^\/+/, '')}`;
 const escAttr = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const plainText = s => String(s || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+// Bangla buying guides, built by scripts/build-guides.js.
+const GUIDES_DIR = path.join(__dirname, 'public', 'guides');
 
 app.get('/robots.txt', (req, res) => {
   res.type('text/plain').send([
@@ -553,6 +555,12 @@ app.get('/sitemap.xml', async (req, res) => {
   for (const page of ['about.html', 'warranty.html', 'refund.html', 'privacy.html', 'terms.html']) {
     urls.push({ loc: `${SITE_URL}/${page}`, priority: '0.3' });
   }
+  urls.push({ loc: `${SITE_URL}/guides/`, priority: '0.6' });
+  try {
+    fs.readdirSync(GUIDES_DIR)
+      .filter(f => f.endsWith('.html') && f !== 'index.html')
+      .forEach(f => urls.push({ loc: `${SITE_URL}/guides/${f.slice(0, -5)}`, priority: '0.7' }));
+  } catch (e) { console.error('Sitemap guides failed:', e.message); }
   if (HAS_DB) {
     try {
       const rows = (await pool.query('SELECT id, name FROM products WHERE active IS NOT FALSE ORDER BY id')).rows;
@@ -579,7 +587,10 @@ async function sendProductPage(req, res, id) {
       ? (await pool.query('SELECT * FROM products WHERE id = $1 AND active IS NOT FALSE', [id])).rows[0]
       : null;
     if (row) {
-      const plans = (await pool.query('SELECT price FROM product_plans WHERE product_id = $1 AND active = true', [id])).rows;
+      const [plans, faqs] = await Promise.all([
+        pool.query('SELECT price FROM product_plans WHERE product_id = $1 AND active = true', [id]).then(r => r.rows),
+        pool.query('SELECT question, answer FROM product_faqs WHERE product_id = $1 ORDER BY sort_order ASC, id ASC', [id]).then(r => r.rows)
+      ]);
       const prices = plans.map(p => parseFloat(p.price)).filter(n => n > 0);
       const low = prices.length ? Math.min(...prices) : parseFloat(row.price) || 0;
       const high = prices.length ? Math.max(...prices) : low;
@@ -600,6 +611,25 @@ async function sendProductPage(req, res, id) {
           : { '@type': 'Offer', priceCurrency: 'BDT', price: low,
               availability: row.in_stock === false ? 'https://schema.org/OutOfStock' : 'https://schema.org/InStock', url }
       };
+      // Breadcrumb (Home > product) and the product's own FAQs, which the
+      // page shows in its FAQ tab. Reviews are admin-entered testimonials, so
+      // they are deliberately not marked up as ratings.
+      const graph = [ld, {
+        '@context': 'https://schema.org', '@type': 'BreadcrumbList',
+        itemListElement: [
+          { '@type': 'ListItem', position: 1, name: 'PixelSub', item: `${SITE_URL}/` },
+          { '@type': 'ListItem', position: 2, name: cleanName, item: url }
+        ]
+      }];
+      const faqItems = faqs
+        .map(f => ({ q: plainText(f.question), a: plainText(f.answer) }))
+        .filter(f => f.q && f.a);
+      if (faqItems.length) {
+        graph.push({
+          '@context': 'https://schema.org', '@type': 'FAQPage',
+          mainEntity: faqItems.map(f => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } }))
+        });
+      }
       const head = [
         `<title>${escAttr(title)}</title>`,
         `<meta name="description" content="${escAttr(desc)}">`,
@@ -611,7 +641,7 @@ async function sendProductPage(req, res, id) {
         `<meta property="og:url" content="${escAttr(url)}">`,
         `<meta property="og:image" content="${escAttr(image)}">`,
         `<meta name="twitter:card" content="summary_large_image">`,
-        `<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>`
+        ...graph.map(g => `<script type="application/ld+json">${JSON.stringify(g).replace(/</g, '\\u003c')}</script>`)
       ].join('\n  ');
       html = html
         .replace(/<title>[\s\S]*?<\/title>\s*/, '')
@@ -629,6 +659,10 @@ async function sendProductPage(req, res, id) {
 app.get(['/product.html', '/product'], (req, res) => sendProductPage(req, res, parseInt(req.query.id, 10)));
 app.get(/^\/([a-z0-9-]+)-(\d+)$/, (req, res) => sendProductPage(req, res, parseInt(req.params[1], 10)));
 
+// Guides answer at /guides/<slug> (no .html), the address used in the sitemap.
+app.get(/^\/guides\/[a-z0-9-]+\.html$/, (req, res) =>
+  res.redirect(301, req.path === '/guides/index.html' ? '/guides/' : req.path.slice(0, -5)));
+app.use('/guides', express.static(GUIDES_DIR, { extensions: ['html'], setHeaders: assetCache }));
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 app.use('/admin', express.static(path.join(__dirname, 'admin'), { setHeaders: assetCache }));
 app.use(express.static(path.join(__dirname, 'public'), { setHeaders: assetCache }));
