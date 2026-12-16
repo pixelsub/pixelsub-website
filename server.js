@@ -1811,6 +1811,93 @@ async function syncOrderStatus(orderId) {
   if (next !== o.status) await pool.query('UPDATE orders SET status = $1 WHERE id = $2', [next, orderId]);
 }
 
+// ===== EPS bridge for the Telegram bot =====
+// EPS accepts requests only from this site's registered domain, so the bot does
+// not call EPS itself: it calls these endpoints, and this site talks to EPS.
+// Protected by a shared secret (BOT_EPS_SECRET, same value on both services),
+// sent by the bot in the `x-bot-secret` header.
+const BOT_EPS_SECRET = String(process.env.BOT_EPS_SECRET || '').trim();
+// Public URL of the bot service, so a returning customer lands on the bot's own
+// return page (e.g. https://pixelsub-bot.up.railway.app).
+const BOT_PUBLIC_URL = String(process.env.BOT_PUBLIC_URL || '').trim().replace(/\/+$/, '');
+
+const botEpsLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 300,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many requests.' }
+});
+
+function requireBotSecret(req, res, next) {
+  if (!BOT_EPS_SECRET) return res.status(503).json({ error: 'BOT_EPS_SECRET is not set on the website.' });
+  if (!tokenMatches(BOT_EPS_SECRET, req.get('x-bot-secret'))) return res.status(401).json({ error: 'Unauthorized' });
+  if (!eps.isConfigured()) return res.status(503).json({ error: 'EPS is not configured on the website.' });
+  next();
+}
+
+const asciiOnly = (v, max) => String(v ?? '').replace(/[^\x20-\x7e]/g, '').trim().slice(0, max);
+const validMtid = v => /^\d{10,30}$/.test(String(v || ''));
+
+app.post('/api/bot-eps/initialize', botEpsLimiter, requireBotSecret, async (req, res) => {
+  const b = req.body || {};
+  const merchantTransactionId = String(b.merchantTransactionId || '');
+  const orderId = asciiOnly(b.orderId, 64);
+  const amount = Number(b.bdtAmount);
+  if (!validMtid(merchantTransactionId)) return res.status(400).json({ error: 'Invalid merchantTransactionId' });
+  if (!orderId) return res.status(400).json({ error: 'Missing orderId' });
+  if (!Number.isFinite(amount) || amount <= 0 || amount > 1000000) return res.status(400).json({ error: 'Invalid bdtAmount' });
+
+  const c = b.customer || {};
+  const back = result => `${SITE_URL}/payment/eps-bot/${result}/${merchantTransactionId}`;
+  try {
+    const payment = await eps.initializePayment({
+      merchantTransactionId,
+      orderId,
+      amount,
+      customer: {
+        name: asciiOnly(c.name, 60) || 'Pixelsub Customer',
+        email: /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(c.email || '')) ? String(c.email) : 'customer@pixelsub.shop',
+        phone: /^\+?\d{10,15}$/.test(String(c.phone || '')) ? String(c.phone) : '01700000000'
+      },
+      productName: asciiOnly(b.productName, 100) || orderId,
+      itemCount: 1,
+      urls: { success: back('success'), fail: back('fail'), cancel: back('cancel') },
+      ip: req.ip
+    });
+    res.json({ redirectUrl: payment.redirectUrl, transactionId: payment.epsTransactionId });
+  } catch (e) {
+    console.error('Bot EPS initialize failed:', orderId, e.message);
+    res.status(502).json({ error: e.message || 'EPS initialize failed' });
+  }
+});
+
+app.get('/api/bot-eps/status/:mtid', botEpsLimiter, requireBotSecret, async (req, res) => {
+  if (!validMtid(req.params.mtid)) return res.status(400).json({ error: 'Invalid merchantTransactionId' });
+  try {
+    res.json(await eps.rawTransactionStatus(req.params.mtid));
+  } catch (e) {
+    console.error('Bot EPS status failed:', req.params.mtid, e.message);
+    res.status(502).json({ error: e.message || 'EPS status failed' });
+  }
+});
+
+// EPS sends bot customers back here (it must be this domain); we pass them on to
+// the bot's own return page, which confirms the payment and delivers in Telegram.
+app.all('/payment/eps-bot/:result(success|fail|cancel)/:mtid', (req, res) => {
+  const { result, mtid } = req.params;
+  if (!validMtid(mtid)) return res.redirect('/');
+  if (BOT_PUBLIC_URL) {
+    const qs = req.originalUrl.includes('?') ? req.originalUrl.slice(req.originalUrl.indexOf('?')) : '';
+    return res.redirect(303, `${BOT_PUBLIC_URL}/api/webhook/eps/return/${result}/${mtid}${qs}`);
+  }
+  const ok = result === 'success';
+  res.type('html').send(`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PixelSub</title><body style="font-family:system-ui;text-align:center;padding:48px 20px">
+<h2>${ok ? 'Payment received' : result === 'cancel' ? 'Payment cancelled' : 'Payment failed'}</h2>
+<p>${ok ? 'Your order will arrive in Telegram automatically in a minute or two.' : 'You can go back to Telegram and try again.'}</p></body>`);
+});
+
 // The customer lands here after paying (or not) on EPS. We ignore whatever EPS put
 // in the query string and ask EPS directly.
 app.get('/payment/eps/:result(success|fail|cancel)', async (req, res) => {
