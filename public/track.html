@@ -135,7 +135,8 @@
     form.addEventListener('submit', e => { e.preventDefault(); const p = input.value.trim(); if (p) search(p); });
     const q = new URLSearchParams(location.search).get('phone');
     let saved = ''; try { saved = localStorage.getItem('pixelsub_track_phone') || ''; } catch (e) {}
-    if (q) { input.value = q; search(q); } else if (saved) input.value = saved;
+    let go = ''; try { go = sessionStorage.getItem('pixelsub_track_go') || ''; sessionStorage.removeItem('pixelsub_track_go'); } catch (e) {}
+    if (q || go) { input.value = q || go; search(q || go); } else if (saved) input.value = saved;
   </script>
   <script src="motion.js?v=20261202a" defer></script>
 </body>
