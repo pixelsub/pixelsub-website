@@ -237,7 +237,7 @@
         const res = await fetch(`/api/order-status/${encodeURIComponent(orderId)}?t=${encodeURIComponent(token || '')}`);
         if (res.status === 404) {
           root.innerHTML = hero('bad', 'fa-circle-question', 'Order Not Found', 'এই লিংকটি সঠিক নয় বা মেয়াদ শেষ।') +
-            '<div class="os-body"><div class="os-actions"><a href="index.html" class="os-btn">Back to Shop</a></div></div>';
+            '<div class="os-body"><div class="os-actions"><a href="track.html" class="os-btn"><i class="fab fa-whatsapp"></i> WhatsApp নম্বর দিয়ে খুঁজুন</a><a href="index.html" class="os-btn os-btn-light">Back to Shop</a></div></div>';
           return;
         }
         if (!res.ok) throw new Error('bad response');

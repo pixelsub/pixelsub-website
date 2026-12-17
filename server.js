@@ -1922,6 +1922,62 @@ app.get('/payment/eps/:result(success|fail|cancel)', async (req, res) => {
   res.redirect(`/order-status.html?id=${orderId}&t=${encodeURIComponent(token)}`);
 });
 
+// ===== Track orders by WhatsApp number =====
+// Guests order with only a WhatsApp number. Here they get back to their orders
+// (and the invoice / delivery page) by entering that number. Anyone who knows a
+// number can see its orders, so lookups are rate limited per IP.
+function phoneKey(raw) {
+  let d = String(raw || '').replace(/\D/g, '');
+  if (d.startsWith('00')) d = d.slice(2);
+  if (d.startsWith('880')) d = '0' + d.slice(3);           // +8801XXXXXXXXX → 01XXXXXXXXX
+  if (d.length === 10 && d.startsWith('1')) d = '0' + d;   // 1XXXXXXXXX → 01XXXXXXXXX
+  return d;
+}
+
+const trackLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 15,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'অনেকবার চেষ্টা করা হয়েছে। ১৫ মিনিট পর আবার চেষ্টা করুন।' }
+});
+
+app.post('/api/track-orders', trackLimiter, async (req, res) => {
+  const key = phoneKey(req.body && req.body.phone);
+  if (key.length < 10 || key.length > 15) return res.status(400).json({ error: 'সঠিক WhatsApp নম্বর দিন (যেমন 01XXXXXXXXX)।' });
+  try {
+    // Narrow by the last 8 digits in SQL, then compare the full normalised number.
+    const tail = key.slice(-8);
+    const rows = (await pool.query(
+      `SELECT id, access_token, customer_phone, items, total, status, payment_status, created_at
+         FROM orders
+        WHERE customer_phone LIKE $1
+        ORDER BY id DESC
+        LIMIT 200`,
+      ['%' + tail.split('').join('%') + '%']
+    )).rows.filter(o => phoneKey(o.customer_phone) === key);
+
+    const orders = rows
+      // Abandoned payment attempts only clutter the list.
+      .filter(o => !(o.payment_status !== 'paid' && o.status === 'cancelled'))
+      .slice(0, 50)
+      .map(o => ({
+        id: o.id,
+        token: o.access_token || '',
+        createdAt: o.created_at,
+        total: Number(o.total),
+        status: o.status,
+        paymentStatus: o.payment_status,
+        items: asArray(o.items).map(it => ({ name: String(it.name || ''), plan: String(it.plan || ''), qty: Number(it.qty || it.quantity || 1) }))
+      }))
+      .filter(o => o.token);
+    res.json({ orders });
+  } catch (e) {
+    console.error('Track orders failed:', e.message);
+    res.status(500).json({ error: 'এখন খোঁজা যাচ্ছে না। একটু পর আবার চেষ্টা করুন।' });
+  }
+});
+
 // What the customer may see about their own order. The access token (given at
 // checkout and in the return URL) stands in for a login: there are no accounts.
 app.get('/api/order-status/:id', statusLimiter, async (req, res) => {
