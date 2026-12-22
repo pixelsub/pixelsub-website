@@ -880,7 +880,8 @@ body {
 .cust-search:focus-within { border-color: #1560f0; background: #fff; box-shadow: 0 0 0 3px rgba(21,96,240,.12); }
 .cust-search i { color: #94a3b8; }
 .cust-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font: inherit; font-size: .92rem; }
-#custFilter { min-height: 44px; padding: 0 12px; border: 1px solid #dde3ee; border-radius: 10px; font: inherit; background: #fff; }
+#guestCopyBtn { min-height: 44px; }
+#custFilter, #guestFilter { min-height: 44px; padding: 0 12px; border: 1px solid #dde3ee; border-radius: 10px; font: inherit; background: #fff; }
 .cust-who { display: flex; align-items: center; gap: 10px; min-width: 200px; }
 .cust-who strong { display: block; }
 .cust-who small { color: #888; font-size: .8rem; word-break: break-all; }

@@ -106,6 +106,7 @@ function navigateTo(page, { resetForm = true } = {}) {
     'products': 'Products',
     'orders': 'Orders',
     'customers': 'Customers',
+    'guests': 'Guest Customers',
     'add-product': 'Add Product',
     'supplier': 'Supplier',
     'banners': 'Banners',
@@ -124,6 +125,7 @@ function navigateTo(page, { resetForm = true } = {}) {
   if (page === 'add-product' && resetForm) resetProductForm();
   if (page === 'supplier') loadSupplierProducts();
   if (page === 'customers') loadCustomers();
+  if (page === 'guests') loadGuests();
 
   // Close mobile sidebar
   document.getElementById('sidebar').classList.remove('active');
@@ -1651,3 +1653,82 @@ function renderCustomers() {
 
 document.getElementById('custSearch').addEventListener('input', renderCustomers);
 document.getElementById('custFilter').addEventListener('change', renderCustomers);
+
+// ===== Guest Customers =====
+// People who ordered with only a WhatsApp number (no account), one row per number.
+let allGuests = [];
+let shownGuests = [];
+
+async function loadGuests() {
+  const body = document.getElementById('guestTableBody');
+  body.innerHTML = '<tr><td colspan="6" style="text-align:center;color:#999;padding:30px;">Loading…</td></tr>';
+  try {
+    const res = await fetch('/api/guest-customers');
+    if (!res.ok) throw new Error(res.status === 401 ? 'Session expired — log in again' : 'Could not load guest customers');
+    allGuests = await res.json();
+  } catch (e) {
+    allGuests = [];
+    body.innerHTML = `<tr><td colspan="6" style="text-align:center;color:#e74c3c;padding:30px;">${esc(e.message)}</td></tr>`;
+    return;
+  }
+  const day = 24 * 60 * 60 * 1000;
+  document.getElementById('guestTotal').textContent = allGuests.length.toLocaleString();
+  document.getElementById('guestBuyers').textContent = allGuests.filter(g => g.paidOrders > 0).length.toLocaleString();
+  document.getElementById('guestNew').textContent = allGuests.filter(g => g.firstOrderAt && Date.now() - new Date(g.firstOrderAt) < 7 * day).length.toLocaleString();
+  document.getElementById('guestSpent').textContent = '৳' + Math.round(allGuests.reduce((s, g) => s + (Number(g.spent) || 0), 0)).toLocaleString();
+  renderGuests();
+}
+
+// wa.me needs the full international number without '+' (01XXXXXXXXX → 8801XXXXXXXXX).
+function waNumber(phone) {
+  let d = String(phone || '').replace(/\D/g, '');
+  if (d.startsWith('00')) d = d.slice(2);
+  if (d.length === 11 && d.startsWith('01')) d = '88' + d;
+  return d;
+}
+
+function renderGuests() {
+  const body = document.getElementById('guestTableBody');
+  const q = document.getElementById('guestSearch').value.trim().toLowerCase();
+  const f = document.getElementById('guestFilter').value;
+  const digits = q.replace(/[^0-9]/g, '');
+  shownGuests = allGuests.filter(g => {
+    if (f === 'buyers' && !(g.paidOrders > 0)) return false;
+    if (f === 'none' && g.paidOrders > 0) return false;
+    if (!q) return true;
+    return String(g.name || '').toLowerCase().includes(q)
+      || String(g.email || '').toLowerCase().includes(q)
+      || (digits.length >= 3 && String(g.phone || '').replace(/[^0-9]/g, '').includes(digits));
+  });
+  document.getElementById('guestCount').textContent =
+    q || f !== 'all' ? `${shownGuests.length} of ${allGuests.length} guests` : `${allGuests.length} guests`;
+
+  if (!shownGuests.length) {
+    body.innerHTML = `<tr><td colspan="6" style="text-align:center;color:#999;padding:30px;">${allGuests.length ? 'No guest matches your search' : 'No guest orders yet'}</td></tr>`;
+    return;
+  }
+  const date = d => d ? new Date(d).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '—';
+  body.innerHTML = shownGuests.slice(0, 500).map(g => {
+    const name = g.name || 'Guest';
+    const wa = waNumber(g.phone);
+    return `<tr>
+      <td><div class="cust-who"><span class="cust-avatar" style="background:#e8f9ef;color:#25D366;"><i class="fab fa-whatsapp"></i></span>
+        <div><strong>${esc(name)}</strong><small>${g.email ? esc(g.email) : 'শুধু WhatsApp নম্বর'}</small></div></div></td>
+      <td><strong>${esc(g.phone)}</strong>
+        ${wa ? `<a href="https://wa.me/${esc(wa)}" target="_blank" rel="noopener" title="WhatsApp-এ খুলুন" style="color:#25D366;margin-left:6px;"><i class="fab fa-whatsapp"></i></a>` : ''}</td>
+      <td><strong>${g.orders}</strong>${g.orders > g.paidOrders ? `<small class="cust-sub">${g.paidOrders} paid</small>` : ''}</td>
+      <td>${g.spent ? '৳' + Number(g.spent).toLocaleString() : '<span style="color:#ccc;">৳0</span>'}</td>
+      <td>${date(g.firstOrderAt)}</td>
+      <td>${date(g.lastOrderAt)}</td>
+    </tr>`;
+  }).join('') + (shownGuests.length > 500 ? `<tr><td colspan="6" style="text-align:center;color:#999;">Showing first 500 — search to narrow down</td></tr>` : '');
+}
+
+document.getElementById('guestSearch').addEventListener('input', renderGuests);
+document.getElementById('guestFilter').addEventListener('change', renderGuests);
+document.getElementById('guestCopyBtn').addEventListener('click', async () => {
+  const list = shownGuests.map(g => g.phone).join('\n');
+  if (!list) return;
+  try { await navigator.clipboard.writeText(list); alert(`${shownGuests.length}টি নম্বর কপি হয়েছে`); }
+  catch (e) { prompt('নম্বরগুলো কপি করুন:', list); }
+});

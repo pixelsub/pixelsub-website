@@ -47,6 +47,7 @@
         <a href="#" class="nav-item" data-page="products"><i class="fas fa-box"></i> Products</a>
         <a href="#" class="nav-item" data-page="orders"><i class="fas fa-shopping-bag"></i> Orders</a>
         <a href="#" class="nav-item" data-page="customers"><i class="fas fa-users"></i> Customers</a>
+        <a href="#" class="nav-item" data-page="guests"><i class="fab fa-whatsapp"></i> Guest Customers</a>
         <a href="#" class="nav-item" data-page="add-product"><i class="fas fa-plus-circle"></i> Add Product</a>
         <a href="#" class="nav-item" data-page="supplier"><i class="fas fa-truck-fast"></i> Supplier</a>
         <a href="#" class="nav-item" data-page="banners"><i class="fas fa-images"></i> Banners</a>
@@ -524,6 +525,64 @@
                     </tr>
                   </thead>
                   <tbody id="custTableBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- GUEST CUSTOMERS PAGE (ordered with only a WhatsApp number) -->
+        <div class="page" id="page-guests">
+          <div class="stats-grid cust-stats">
+            <div class="stat-card">
+              <div class="stat-icon" style="background:#25D366;"><i class="fab fa-whatsapp"></i></div>
+              <div class="stat-info"><h3 id="guestTotal">0</h3><p>Guest numbers</p></div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-icon" style="background:#2ecc71;"><i class="fas fa-user-check"></i></div>
+              <div class="stat-info"><h3 id="guestBuyers">0</h3><p>Guests who paid</p></div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-icon" style="background:#8b5cf6;"><i class="fas fa-user-plus"></i></div>
+              <div class="stat-info"><h3 id="guestNew">0</h3><p>New (last 7 days)</p></div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-icon" style="background:#f39c12;"><i class="fas fa-sack-dollar"></i></div>
+              <div class="stat-info"><h3 id="guestSpent">৳0</h3><p>Total paid</p></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h3>Guest Customers (WhatsApp)</h3>
+              <span class="admin-badge" id="guestCount">0 guests</span>
+            </div>
+            <div class="card-body">
+              <div class="cust-toolbar">
+                <label class="cust-search">
+                  <i class="fas fa-magnifying-glass"></i>
+                  <input type="search" id="guestSearch" placeholder="WhatsApp নম্বর, নাম বা ইমেইল দিয়ে খুঁজুন…" autocomplete="off">
+                </label>
+                <select id="guestFilter" aria-label="Filter guests">
+                  <option value="all">All guests</option>
+                  <option value="buyers">Paid at least once</option>
+                  <option value="none">Never paid</option>
+                </select>
+                <button type="button" class="btn btn-secondary" id="guestCopyBtn" title="সব নম্বর কপি করুন"><i class="fas fa-copy"></i> Copy numbers</button>
+              </div>
+              <div class="table-responsive">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>Guest</th>
+                      <th>WhatsApp</th>
+                      <th>Orders</th>
+                      <th>Spent</th>
+                      <th>First order</th>
+                      <th>Last order</th>
+                    </tr>
+                  </thead>
+                  <tbody id="guestTableBody"></tbody>
                 </table>
               </div>
             </div>

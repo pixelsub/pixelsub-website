@@ -2075,6 +2075,41 @@ app.get('/api/customers', requireAuth, async (req, res) => {
   }
 });
 
+// Guest customers: people who ordered without an account, using only a WhatsApp
+// number. Their orders already keep that number, so each unique number (same
+// normalisation as order tracking) becomes one guest with its order stats.
+app.get('/api/guest-customers', requireAuth, async (req, res) => {
+  try {
+    const rows = (await pool.query(
+      `SELECT customer_name, customer_email, customer_phone, total, status, payment_status, created_at
+         FROM orders
+        WHERE customer_id IS NULL AND COALESCE(customer_phone, '') <> ''
+        ORDER BY created_at ASC, id ASC`
+    )).rows;
+    const guests = new Map();
+    for (const o of rows) {
+      const key = phoneKey(o.customer_phone);
+      if (key.length < 7) continue;
+      const g = guests.get(key) || { phone: String(o.customer_phone).trim(), name: '', email: '', orders: 0, paidOrders: 0, spent: 0, firstOrderAt: o.created_at, lastOrderAt: o.created_at };
+      // Abandoned payment attempts don't count as orders, but still save the number.
+      if (!(o.payment_status !== 'paid' && o.status === 'cancelled')) g.orders++;
+      if (o.payment_status === 'paid') { g.paidOrders++; g.spent += parseFloat(o.total) || 0; }
+      // Latest non-empty name / email wins.
+      const name = String(o.customer_name || '').trim();
+      if (name && name !== 'Guest') g.name = name;
+      const email = String(o.customer_email || '').trim();
+      if (email && !/^guest@/i.test(email)) g.email = email;
+      g.phone = String(o.customer_phone).trim();
+      g.lastOrderAt = o.created_at;
+      guests.set(key, g);
+    }
+    res.json([...guests.values()].sort((a, b) => new Date(b.lastOrderAt) - new Date(a.lastOrderAt)));
+  } catch (e) {
+    console.error('Guest customer list failed:', e.message);
+    res.status(500).json({ error: 'Could not load guest customers.' });
+  }
+});
+
 app.get('/api/orders', requireAuth, async (req, res) => {
   try {
     const result = await pool.query('SELECT * FROM orders ORDER BY created_at DESC');
