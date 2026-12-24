@@ -57,7 +57,30 @@ const META_ACCESS_TOKEN = process.env.META_ACCESS_TOKEN || process.env.FACEBOOK_
 function readCookie(req, name) {
   const raw = (req && req.headers && req.headers.cookie) || '';
   const hit = raw.split(';').map(s => s.trim()).find(s => s.startsWith(name + '='));
-  return hit ? decodeURIComponent(hit.slice(name.length + 1)) : '';
+  if (!hit) return '';
+  const value = hit.slice(name.length + 1);
+  try { return decodeURIComponent(value); } catch { return value; }
+}
+
+// Ad clicks land with ?fbclid=... on the home or product page, but the order is
+// placed from the checkout page, where the address no longer has it. Keep the
+// click in our own cookie, in Meta's fbc format (fb.1.<ms>.<fbclid>, case kept),
+// so the server Purchase has it even when the browser pixel set no _fbc cookie.
+const FBC_COOKIE = 'ps_fbc';
+function rememberAdClick(req, res, next) {
+  const fbclid = req.method === 'GET' ? req.query.fbclid : '';
+  if (typeof fbclid === 'string' && /^[\w.-]{10,450}$/.test(fbclid)
+      && fbcParts(readCookie(req, FBC_COOKIE)).fbclid !== fbclid) {
+    res.cookie(FBC_COOKIE, `fb.1.${Date.now()}.${fbclid}`, {
+      maxAge: 90 * 24 * 60 * 60 * 1000, httpOnly: true, sameSite: 'lax', secure: IS_PROD
+    });
+  }
+  next();
+}
+
+function fbcParts(fbc) {
+  const m = /^fb\.\d\.(\d+)\.(.+)$/.exec(fbc || '');
+  return m ? { time: Number(m[1]), fbclid: m[2] } : { time: 0, fbclid: '' };
 }
 
 // Browser details Meta uses to match a server event to a person. Captured when
@@ -65,19 +88,16 @@ function readCookie(req, name) {
 // by a background job or an admin, whose request says nothing about the buyer.
 function metaClientContext(req) {
   if (!req) return {};
+  // The pixel's own cookie, unless ours holds a different, more recent ad click.
   let fbc = readCookie(req, '_fbc');
-  // Ad click without the cookie yet: build fbc from the fbclid on the page URL.
-  if (!fbc) {
-    try {
-      const ref = new URL(String(req.headers.referer || ''));
-      const fbclid = ref.searchParams.get('fbclid');
-      if (fbclid) fbc = `fb.1.${Date.now()}.${fbclid}`;
-    } catch { /* no referer */ }
-  }
+  const ours = readCookie(req, FBC_COOKIE);
+  const a = fbcParts(fbc), b = fbcParts(ours);
+  if (!a.fbclid || (b.fbclid && b.fbclid !== a.fbclid && b.time > a.time)) fbc = ours || fbc;
   return {
     fbp: readCookie(req, '_fbp').slice(0, 200),
     fbc: fbc.slice(0, 500),
-    ip: String(req.ip || '').slice(0, 100),
+    // Railway puts the customer's address in X-Real-IP.
+    ip: String((IS_PROD && req.headers['x-real-ip']) || req.ip || '').slice(0, 100),
     ua: String(req.headers['user-agent'] || '').slice(0, 500),
     url: String(req.headers.referer || '').slice(0, 500)
   };
@@ -87,13 +107,16 @@ const sha256 = val => val ? require('crypto').createHash('sha256').update(String
 
 // Bangladeshi numbers in E.164 digits (8801XXXXXXXXX), as Meta expects.
 function normalizePhone(phone) {
-  let d = String(phone || '').replace(/\D/g, '');
-  if (d.startsWith('01') && d.length === 11) d = '88' + d;
+  let d = String(phone || '').replace(/\D/g, '').replace(/^00/, '');
+  if (/^01\d{9}$/.test(d)) d = '88' + d;             // 01XXXXXXXXX
+  else if (/^1\d{9}$/.test(d)) d = '880' + d;         // 1XXXXXXXXX
+  else if (/^88001\d{9}$/.test(d)) d = '88' + d.slice(3); // +880 01XXXXXXXXX
   return d;
 }
 
+// Returns true only when Meta accepted the event.
 async function sendMetaEvent({ eventName, eventId, ctx = {}, user = {}, customData = {} }) {
-  if (!META_ACCESS_TOKEN) return;
+  if (!META_ACCESS_TOKEN) return false;
   try {
     const nameParts = String(user.name || '').trim().split(/\s+/).filter(Boolean);
     const userData = {
@@ -120,17 +143,23 @@ async function sendMetaEvent({ eventName, eventId, ctx = {}, user = {}, customDa
       }],
       test_event_code: process.env.META_TEST_CODE || undefined
     };
-    const url = `https://graph.facebook.com/v21.0/${META_PIXEL_ID}/events?access_token=${encodeURIComponent(META_ACCESS_TOKEN)}`;
+    // META_GRAPH_URL exists so the flow can be tested against a local fake API.
+    const url = `${process.env.META_GRAPH_URL || 'https://graph.facebook.com'}/v21.0/${META_PIXEL_ID}/events?access_token=${encodeURIComponent(META_ACCESS_TOKEN)}`;
     const response = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body)
     });
     const result = await response.json();
-    if (!response.ok) console.error(`❌ Meta CAPI ${eventName} rejected:`, JSON.stringify(result.error || result));
-    else console.log(`✅ Meta CAPI ${eventName} sent (${eventId}):`, result.events_received);
+    if (!response.ok) {
+      console.error(`❌ Meta CAPI ${eventName} rejected (${eventId}):`, JSON.stringify(result.error || result));
+      return false;
+    }
+    console.log(`✅ Meta CAPI ${eventName} sent (${eventId}):`, result.events_received);
+    return true;
   } catch (err) {
-    console.error('❌ Meta CAPI error:', err.message);
+    console.error(`❌ Meta CAPI error (${eventId}):`, err.message);
+    return false;
   }
 }
 
@@ -142,18 +171,41 @@ function metaOrderContents(items) {
   }));
 }
 
-function sendMetaPurchaseEvent(order) {
+// One fixed ID per order, sent by both the browser pixel and this server.
+const purchaseEventId = orderId => `purchase_${orderId}`;
+
+// Server Purchase, at most once per order: meta_purchase_sent_at is claimed in
+// the database first, and released again if Meta did not accept the event.
+async function sendMetaPurchaseEvent(order) {
+  if (!META_ACCESS_TOKEN) return;
+  try {
+    const claimed = await pool.query(
+      `UPDATE orders SET meta_purchase_sent_at = NOW()
+        WHERE id = $1 AND payment_status = 'paid' AND meta_purchase_sent_at IS NULL RETURNING id`,
+      [order.id]
+    );
+    if (claimed.rows.length === 0) return;
+    const ok = await sendMetaEvent(metaPurchasePayload(order));
+    if (!ok) await pool.query('UPDATE orders SET meta_purchase_sent_at = NULL WHERE id = $1', [order.id]);
+  } catch (err) {
+    console.error(`❌ Meta Purchase for order ${order.id} failed:`, err.message);
+  }
+}
+
+function metaPurchasePayload(order) {
   let ctx = order.meta_ctx || {};
   if (typeof ctx === 'string') { try { ctx = JSON.parse(ctx); } catch { ctx = {}; } }
   let items = order.items;
   if (typeof items === 'string') { try { items = JSON.parse(items); } catch { items = []; } }
   const contents = metaOrderContents(items);
-  return sendMetaEvent({
+  return {
     eventName: 'Purchase',
-    eventId: `order_${order.id}`, // same eventID the order page sends with fbq('track', 'Purchase')
+    eventId: purchaseEventId(order.id),
     ctx,
     user: {
-      email: order.customer_email, phone: order.customer_phone, name: order.customer_name,
+      email: order.customer_email, phone: order.customer_phone,
+      // Orders without a name are saved as "Guest": not a real name to match on.
+      name: order.customer_name === 'Guest' ? '' : order.customer_name,
       externalId: order.customer_id ? `customer_${order.customer_id}` : ''
     },
     customData: {
@@ -165,7 +217,7 @@ function sendMetaPurchaseEvent(order) {
       contents,
       num_items: contents.reduce((n, c) => n + c.quantity, 0)
     }
-  });
+  };
 }
 
 // ===== Database Setup =====
@@ -349,6 +401,10 @@ async function initDB() {
       -- Buyer's browser details (fbp/fbc cookies, IP, user agent) for the Meta
       -- Conversions API Purchase event, captured when the order is placed.
       ALTER TABLE orders ADD COLUMN IF NOT EXISTS meta_ctx JSONB DEFAULT '{}'::jsonb;
+      -- When the Purchase event went to Meta: from this server, and from a
+      -- browser. Each is set once, so neither side can send it again.
+      ALTER TABLE orders ADD COLUMN IF NOT EXISTS meta_purchase_sent_at TIMESTAMP;
+      ALTER TABLE orders ADD COLUMN IF NOT EXISTS meta_browser_purchase_at TIMESTAMP;
 
       -- Customer accounts (email/password or Google). password_hash is empty
       -- for Google-only accounts.
@@ -415,6 +471,18 @@ async function initDB() {
       const added = await require('./lib/logo-products').seedLogoProducts(client);
       await client.query("INSERT INTO settings (key, value) VALUES ('logoProductsSeeded', '1')");
       console.log(`✅ Added ${added} logo sample products`);
+    }
+
+    // One-time: orders paid before the Purchase marks existed were already
+    // reported to Meta (under an older event ID), so never report them again.
+    const metaMarked = await client.query("SELECT value FROM settings WHERE key = 'metaPurchaseMarksAdded'");
+    if (metaMarked.rows.length === 0) {
+      await client.query(
+        `UPDATE orders SET meta_purchase_sent_at = COALESCE(paid_at, created_at),
+                          meta_browser_purchase_at = COALESCE(paid_at, created_at)
+          WHERE payment_status = 'paid'`
+      );
+      await client.query("INSERT INTO settings (key, value) VALUES ('metaPurchaseMarksAdded', '1')");
     }
 
     // One-time: the catalogue imported from reseller.pixelsub.shop.
@@ -485,6 +553,8 @@ app.use((req, res, next) => {
   }
   next();
 });
+
+app.use(rememberAdClick);
 
 // ===== Asset versions vs. caching =====
 // Pages link CSS/JS as file.css?v=<version>. During a deploy the new HTML can
@@ -1975,6 +2045,32 @@ app.post('/api/track-orders', trackLimiter, async (req, res) => {
   } catch (e) {
     console.error('Track orders failed:', e.message);
     res.status(500).json({ error: 'এখন খোঁজা যাচ্ছে না। একটু পর আবার চেষ্টা করুন।' });
+  }
+});
+
+// The order page asks here before sending the browser Purchase. Only the first
+// page view of a paid order gets a yes, so reloading the page or opening the
+// order on another device sends nothing. After 24 hours the answer is always no:
+// Meta only merges browser and server events that arrive within 48 hours.
+app.post('/api/order-status/:id/purchase-event', statusLimiter, async (req, res) => {
+  try {
+    const id = parseInt(req.params.id, 10);
+    if (!Number.isInteger(id)) return res.status(400).json({ error: 'Invalid order' });
+    const found = await pool.query('SELECT access_token FROM orders WHERE id = $1', [id]);
+    if (!found.rows[0] || !tokenMatches(found.rows[0].access_token, req.body && req.body.t)) {
+      return res.status(404).json({ error: 'Order not found' });
+    }
+    const claimed = await pool.query(
+      `UPDATE orders SET meta_browser_purchase_at = NOW()
+        WHERE id = $1 AND payment_status = 'paid' AND meta_browser_purchase_at IS NULL
+          AND paid_at > $2 RETURNING total`,
+      [id, new Date(Date.now() - 24 * 60 * 60 * 1000)]
+    );
+    if (claimed.rows.length === 0) return res.json({ send: false });
+    res.json({ send: true, eventId: purchaseEventId(id), value: parseFloat(claimed.rows[0].total), currency: 'BDT' });
+  } catch (e) {
+    console.error('Purchase event check failed:', e.message);
+    res.status(500).json({ error: 'Could not check the order.' });
   }
 });
 

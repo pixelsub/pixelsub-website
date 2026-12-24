@@ -219,17 +219,31 @@
       return keepPolling;
     }
 
-    // Runs once per order: empty the cart and tell Meta about the purchase.
+    // Tells Meta about the purchase. The server decides: it says yes once per
+    // order, so a reload or another device never sends it again, and it gives
+    // the same event ID it uses itself, so Meta counts the two as one sale.
+    let purchaseAsked = false;
+    async function sendPurchase(order) {
+      if (purchaseAsked || typeof fbq !== 'function') return;
+      purchaseAsked = true;
+      try {
+        const res = await fetch(`/api/order-status/${encodeURIComponent(order.id)}/purchase-event`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ t: token })
+        });
+        const ev = res.ok ? await res.json() : {};
+        if (ev.send) fbq('track', 'Purchase', { value: ev.value, currency: ev.currency, content_type: 'product' }, { eventID: ev.eventId });
+      } catch (e) { /* the server's own event still counts the sale */ }
+    }
+
+    // Runs once per order on this device: empty the cart.
     function onPaid(order) {
+      sendPurchase(order);
       const key = 'pixelsub_paid_' + order.id;
       if (localStorage.getItem(key)) return;
       localStorage.setItem(key, '1');
       localStorage.removeItem('pixelsub_cart');
       sessionStorage.removeItem('pixelsub_pending_order');
-      if (typeof fbq === 'function') {
-        // Same event_id the server sends to the Conversions API, so Meta de-duplicates.
-        fbq('track', 'Purchase', { value: Number(order.total), currency: 'BDT', content_type: 'product' }, { eventID: 'order_' + order.id });
-      }
+      sessionStorage.removeItem('pixelsub_checkout_sent');
     }
 
     async function load() {

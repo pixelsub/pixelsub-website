@@ -36,7 +36,6 @@
   'https://connect.facebook.net/en_US/fbevents.js');
   fbq('init', '2943914935985346');
   fbq('track', 'PageView');
-  fbq('track', 'InitiateCheckout');
   </script>
   <noscript><img height="1" width="1" style="display:none"
   src="https://www.facebook.com/tr?id=2943914935985346&ev=PageView&noscript=1"/></noscript>
@@ -260,7 +259,26 @@
       }
 
       renderOrderSummary();
+      trackInitiateCheckout();
     });
+
+    // Meta Pixel - InitiateCheckout, once per cart in this tab: refreshing the
+    // page or coming back to it with the same cart does not send it again.
+    function trackInitiateCheckout() {
+      if (typeof fbq !== 'function') return;
+      const lines = cart.map(item => ({ item, product: products.find(p => p.id === item.id) })).filter(l => l.product);
+      if (lines.length === 0) return;
+      const signature = JSON.stringify(cart.map(i => [i.id, i.planId ?? null, i.device || null, i.qty]));
+      try {
+        if (sessionStorage.getItem('pixelsub_checkout_sent') === signature) return;
+        sessionStorage.setItem('pixelsub_checkout_sent', signature);
+      } catch (e) {}
+      fbq('track', 'InitiateCheckout', {
+        content_ids: lines.map(l => l.product.id), content_type: 'product',
+        num_items: lines.reduce((n, l) => n + l.item.qty, 0),
+        value: lines.reduce((sum, l) => sum + unitPriceFor(l.item, l.product) * l.item.qty, 0), currency: 'BDT'
+      }, { eventID: `checkout_${Date.now()}_${Math.random().toString(36).slice(2, 12)}` });
+    }
 
     function renderOrderSummary() {
       const container = document.getElementById('orderItems');
