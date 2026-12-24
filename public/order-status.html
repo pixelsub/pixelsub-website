@@ -70,7 +70,8 @@
   <script>
     const params = new URLSearchParams(location.search);
     const orderId = params.get('id');
-    const token = params.get('t');
+    // The order's private token is in an httpOnly cookie the server set, never in
+    // this page's address: the Pixel sends that address to Meta.
     const root = document.getElementById('statusRoot');
     let pollTimer = null;
     let polls = 0;
@@ -228,7 +229,7 @@
       purchaseAsked = true;
       try {
         const res = await fetch(`/api/order-status/${encodeURIComponent(order.id)}/purchase-event`, {
-          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ t: token })
+          method: 'POST'
         });
         const ev = res.ok ? await res.json() : {};
         if (ev.send) fbq('track', 'Purchase', { value: ev.value, currency: ev.currency, content_type: 'product' }, { eventID: ev.eventId });
@@ -248,9 +249,9 @@
 
     async function load() {
       try {
-        const res = await fetch(`/api/order-status/${encodeURIComponent(orderId)}?t=${encodeURIComponent(token || '')}`);
+        const res = await fetch(`/api/order-status/${encodeURIComponent(orderId)}`);
         if (res.status === 404) {
-          root.innerHTML = hero('bad', 'fa-circle-question', 'Order Not Found', 'এই লিংকটি সঠিক নয় বা মেয়াদ শেষ।') +
+          root.innerHTML = hero('bad', 'fa-circle-question', 'Order Not Found', 'এই ব্রাউজারে অর্ডারটি খোলা যাচ্ছে না। WhatsApp নম্বর দিয়ে খুঁজে নিন।') +
             '<div class="os-body"><div class="os-actions"><a href="track.html" class="os-btn"><i class="fab fa-whatsapp"></i> WhatsApp নম্বর দিয়ে খুঁজুন</a><a href="index.html" class="os-btn os-btn-light">Back to Shop</a></div></div>';
           return;
         }
@@ -278,7 +279,7 @@
       });
     });
 
-    if (!orderId || !token) location.replace('index.html');
+    if (!orderId) location.replace('index.html');
     else load();
   </script>
   <script src="motion.js?v=20261202a" defer></script>

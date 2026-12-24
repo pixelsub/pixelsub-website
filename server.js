@@ -735,6 +735,41 @@ app.get(/^\/guides\/[a-z0-9-]+\.html$/, (req, res) =>
 app.use('/guides', express.static(GUIDES_DIR, { extensions: ['html'], setHeaders: assetCache }));
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 app.use('/admin', express.static(path.join(__dirname, 'admin'), { setHeaders: assetCache }));
+
+// An order link carries the order's private token (?id=..&t=..). The Pixel sends
+// the page address to Meta, so the token must never be in the address of a page
+// that is shown: move it to a cookie scripts can't read, then open the clean
+// address. Links customers saved earlier keep working the same way.
+const orderCookie = id => `ps_order_${id}`;
+function openOrderPage(res, id, token) {
+  if (/^[\w-]{10,100}$/.test(token)) {
+    res.cookie(orderCookie(id), token, {
+      maxAge: 365 * 24 * 60 * 60 * 1000, httpOnly: true, sameSite: 'lax', secure: IS_PROD,
+      path: `/api/order-status/${id}`
+    });
+  }
+  res.set('Cache-Control', 'no-store');
+  res.redirect(303, `/order-status.html?id=${id}`);
+}
+// The token from the request itself, or from the cookie set above.
+const orderTokenOk = (req, id, expected, given) =>
+  tokenMatches(expected, given) || tokenMatches(expected, readCookie(req, orderCookie(id)));
+
+// Meta's crawlers open addresses the Pixel reported, and already know older
+// order links. They have no business on a customer's order.
+app.use(['/order-status.html', '/api/order-status'], (req, res, next) => {
+  if (/meta-external|facebookexternalhit|facebot|facebookcatalog/i.test(req.headers['user-agent'] || '')) {
+    return res.status(403).type('text/plain').send('Forbidden');
+  }
+  next();
+});
+app.get('/order-status.html', (req, res, next) => {
+  if (req.query.t === undefined) return next();
+  const id = parseInt(req.query.id, 10);
+  if (!Number.isInteger(id)) return res.redirect(303, '/');
+  openOrderPage(res, id, String(req.query.t));
+});
+
 app.use(express.static(path.join(__dirname, 'public'), { setHeaders: assetCache }));
 
 // ===== DB guard =====
@@ -1989,7 +2024,7 @@ app.get('/payment/eps/:result(success|fail|cancel)', async (req, res) => {
   } catch (e) {
     console.error('EPS return handling failed:', e.message);
   }
-  res.redirect(`/order-status.html?id=${orderId}&t=${encodeURIComponent(token)}`);
+  openOrderPage(res, orderId, token);
 });
 
 // ===== Track orders by WhatsApp number =====
@@ -2057,7 +2092,7 @@ app.post('/api/order-status/:id/purchase-event', statusLimiter, async (req, res)
     const id = parseInt(req.params.id, 10);
     if (!Number.isInteger(id)) return res.status(400).json({ error: 'Invalid order' });
     const found = await pool.query('SELECT access_token FROM orders WHERE id = $1', [id]);
-    if (!found.rows[0] || !tokenMatches(found.rows[0].access_token, req.body && req.body.t)) {
+    if (!found.rows[0] || !orderTokenOk(req, id, found.rows[0].access_token, req.body && req.body.t)) {
       return res.status(404).json({ error: 'Order not found' });
     }
     const claimed = await pool.query(
@@ -2075,7 +2110,7 @@ app.post('/api/order-status/:id/purchase-event', statusLimiter, async (req, res)
 });
 
 // What the customer may see about their own order. The access token (given at
-// checkout and in the return URL) stands in for a login: there are no accounts.
+// checkout, kept in a cookie by openOrderPage) stands in for a login.
 app.get('/api/order-status/:id', statusLimiter, async (req, res) => {
   try {
     const id = parseInt(req.params.id, 10);
@@ -2083,7 +2118,7 @@ app.get('/api/order-status/:id', statusLimiter, async (req, res) => {
 
     const found = await pool.query('SELECT * FROM orders WHERE id = $1', [id]);
     let order = found.rows[0];
-    if (!order || !tokenMatches(order.access_token, req.query.t)) {
+    if (!order || !orderTokenOk(req, id, order.access_token, req.query.t)) {
       return res.status(404).json({ error: 'Order not found' });
     }
 

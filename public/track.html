@@ -82,7 +82,7 @@
     .tr-form .os-btn { border: 0; cursor: pointer; font: inherit; font-weight: 700; }
     .tr-msg { margin-top: 12px; color: var(--text-muted); text-align: center; }
     .tr-msg.bad { color: var(--red); }
-    .tr-order a.os-btn { margin-top: 12px; padding: 10px 16px; font-size: .9rem; }
+    .tr-order .os-btn { border: 0; cursor: pointer; font: inherit; font-weight: 700; margin-top: 12px; padding: 10px 16px; font-size: .9rem; }
     .tr-names { margin: 6px 0 0; padding-left: 18px; }
   </style>
 
@@ -103,7 +103,17 @@
       return '<span class="os-pill os-pill-wait">Payment pending</span>';
     }
 
+    // The private order token stays out of the page's links, because the Pixel
+    // reports clicked links to Meta. The server swaps it for a cookie on arrival.
+    let shown = [];
+    list.addEventListener('click', e => {
+      const b = e.target.closest('[data-order]');
+      const o = b && shown.find(x => String(x.id) === b.dataset.order);
+      if (o) location.href = `order-status.html?id=${encodeURIComponent(o.id)}&t=${encodeURIComponent(o.token)}`;
+    });
+
     function render(orders) {
+      shown = orders;
       list.innerHTML = orders.map(o => `
         <li class="tr-order">
           <div class="os-item-top">
@@ -111,9 +121,9 @@
             ${pill(o)}
           </div>
           <ul class="tr-names os-meta">${o.items.map(it => `<li>${esc(it.name)}${it.plan ? ' — ' + esc(it.plan) : ''}${it.qty > 1 ? ' × ' + esc(it.qty) : ''}</li>`).join('')}</ul>
-          <a class="os-btn" href="order-status.html?id=${encodeURIComponent(o.id)}&t=${encodeURIComponent(o.token)}">
+          <button type="button" class="os-btn" data-order="${esc(o.id)}">
             <i class="fas fa-file-invoice"></i> ${o.paymentStatus === 'paid' ? 'অর্ডার ও ইনভয়েস দেখুন' : 'অর্ডার দেখুন'}
-          </a>
+          </button>
         </li>`).join('');
     }
 
